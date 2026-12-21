@@ -38,6 +38,35 @@ export interface PlayableMediaItem {
   caption?: string | null;
 }
 
+/**
+ * Render plain-text greeting messages with clickable https:// links preserved cleanly.
+ */
+function renderRichMessage(message: string, accentColor: string) {
+  const urlRegex = /(https?:\/\/[^\s<>()]+)/g;
+  const parts = message.split(urlRegex);
+  return parts.map((part, idx) => {
+    if (/^https?:\/\//i.test(part)) {
+      const cleanUrl = part.replace(/[.,;!?]+$/, "");
+      const trailing = part.slice(cleanUrl.length);
+      return (
+        <React.Fragment key={idx}>
+          <a
+            href={cleanUrl}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: accentColor }}
+            className="font-semibold underline underline-offset-2 break-all hover:opacity-85"
+          >
+            {cleanUrl}
+          </a>
+          {trailing}
+        </React.Fragment>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 export interface PlayableCardData {
   slug?: string;
   occasion: string;
@@ -553,7 +582,7 @@ export function CardExperiencePlayer({
                 </div>
               </div>
               <p className="mt-3 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                {card.message}
+                {renderRichMessage(card.message, theme.accentColor)}
               </p>
               <p
                 style={{ color: theme.accentColor }}
@@ -666,18 +695,19 @@ export function CardExperiencePlayer({
                     color: theme.textColor,
                   }}
                   className={cn(
-                    "backface-hidden absolute inset-0 flex flex-col justify-between overflow-y-auto rounded-[24px] p-6 sm:p-7",
+                    "backface-hidden absolute inset-0 flex flex-col overflow-hidden rounded-[24px]",
                     frameBorderClass,
                   )}
                 >
                   <div
                     className={cn(
-                      "pointer-events-none absolute inset-3 rounded-[18px] border",
+                      "pointer-events-none absolute inset-2.5 z-20 rounded-[18px] border",
                       innerFrameColor,
                     )}
                   />
 
-                  <div className="relative z-10">
+                  <div className="relative z-10 flex flex-1 flex-col justify-between overflow-y-auto p-6 sm:p-7">
+                  <div>
                     <div className="flex items-center justify-between gap-2">
                       <span
                         style={{ color: theme.accentColor }}
@@ -706,9 +736,14 @@ export function CardExperiencePlayer({
 
                     <p
                       style={{ color: theme.textColor }}
-                      className="mt-4 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line opacity-95"
+                      className={cn(
+                        "mt-3.5 leading-relaxed whitespace-pre-line opacity-95",
+                        card.message.length > 520
+                          ? "text-[12.5px] sm:text-[13px]"
+                          : "text-sm sm:text-[15px]",
+                      )}
                     >
-                      {card.message}
+                      {renderRichMessage(card.message, theme.accentColor)}
                     </p>
 
                     <p
@@ -759,6 +794,7 @@ export function CardExperiencePlayer({
                       </div>
                     </div>
                   )}
+                  </div>
                 </div>
               </div>
             </div>

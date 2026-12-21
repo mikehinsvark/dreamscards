@@ -1,16 +1,14 @@
-# Dreams AI Cards (`dreamscards.com`)
+# Dreams AI Cards
 
-AI-powered Holiday, Birthday, Anniversary & All-Occasions Photo & Video Card Builder with Rep Replication (`https://dreamscards.com/AA0000`), viral recipient-to-builder attribution, and automatic Google Drive Spreadsheet syncing.
+React / Express / tRPC / Drizzle starter, adapted from the Sandbox web-db-user template.
 
-## Live Site & Replicated Links
+- `pnpm dev`: development server; honors `PORT` (default 3000).
+- `pnpm build` / `pnpm start`: build and serve `dist/index.js` and `dist/public/`.
+- `pnpm db:migrate`: apply checked-in migrations. `pnpm db:push`: generate and apply new schema changes.
+- `pnpm check` / `pnpm test`: types and application tests.
 
-- **Main Studio:** `https://dreamscards.com`
-- **Replicated Rep Link Pattern:** `https://dreamscards.com/AA0000` (example live demo: `https://dreamscards.com/AA0233`)
-- **Query Parameter Pattern:** `https://dreamscards.com/?rep=AA0000`
-- **Rep Replication Hub & Viral Sharing Directory:** `https://dreamscards.com/reps`
-- **Permanent Card Share Links:** `https://dreamscards.com/AA0000/c/<card-slug>`
+Start with the Webdev skill's default-template guide. Platform login, storage, payments and service contracts live in its shared references; read the relevant capability before extending its helper.
 
-## Hosting Architecture
+`server/_core/publicConfig.ts` exposes only named public runtime values. Private keys stay server-side. The platform serves managed `/manus-storage/` assets; the application does not register a second proxy.
 
-- **Frontend (`gh-pages` branch):** Hosted on GitHub Pages at `https://dreamscards.com` with `CNAME` (`dreamscards.com`) and SPA `404.html` routing so any replicated rep path (`/AA0000`, `/AA0233`, `/reps`, `/AA0233/c/<slug>`) loads seamlessly.
-- **Live API & Cloud Storage Backend:** Powered by the Dreams AI Cards cloud backend (`https://dreamsaicards.manus.space`) with CORS enabled for `https://dreamscards.com` and `https://www.dreamscards.com` (handles card storage, photo/video uploads, AI greetings, Rep Hub analytics, and Google Drive Spreadsheet sync).
+Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.

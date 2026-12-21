@@ -42,6 +42,7 @@ import { trpc } from "@/lib/trpc";
 import { buildPublicSiteUrl, CANONICAL_PUBLIC_ORIGIN } from "@/lib/runtimeUrls";
 import { SiteHeader } from "@/components/SiteHeader";
 import { RepHubGateModal } from "@/components/RepHubGateModal";
+import { DreamsTemplateLibrary } from "@/components/DreamsTemplateLibrary";
 import { GlowCard } from "@/components/GlowCard";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useRepHubGate } from "@/contexts/RepHubGateContext";
@@ -427,6 +428,17 @@ export default function RepHub() {
                 >
                   Explore Dreams
                   <ExternalLink className="h-3 w-3" />
+                </a>
+                <span className="opacity-40">·</span>
+                <a
+                  href="#dreams-templates"
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                    isLight ? "text-[#b91c1c]" : "text-[#86efac]",
+                  )}
+                >
+                  <BookOpen className="h-3 w-3" />
+                  DREAMS Card Templates (11)
                 </a>
               </div>
               <div
@@ -1123,6 +1135,15 @@ export default function RepHub() {
               </div>
             )}
           </GlowCard>
+
+          {/* ============================================================
+          {/* ============================================================
+              SHAREABLE DREAMS CARD TEMPLATES (11 UPDATED TEMPLATES)
+             ============================================================ */}
+          <DreamsTemplateLibrary
+            repCode={activeCode}
+            repProfile={dashboardQuery.data?.rep ?? null}
+          />
 
           {/* ============================================================
               OFFICIAL DREAMS ECOSYSTEM & OPPORTUNITY INFORMATION CENTER

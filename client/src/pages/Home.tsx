@@ -18,6 +18,7 @@ import {
   CARD_TEMPLATES,
   type CardTemplate,
   FEATURED_DEMO_REP_CODE,
+  getDreamsShareTemplateById,
   type OccasionId,
 } from "@shared/catalog";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -26,6 +27,7 @@ import { Hero3DCarousel } from "@/components/Hero3DCarousel";
 import { OccasionShowcase } from "@/components/OccasionShowcase";
 import {
   CardBuilderStudio,
+  dreamsTemplateToStudioDraft,
   type StudioDraftState,
   templateToStudioDraft,
 } from "@/components/CardBuilderStudio";
@@ -61,10 +63,18 @@ export default function Home({ routeRepCode }: HomeProps) {
   const { openGate } = useRepHubGate();
   const isLight = theme === "light";
 
-  const [loadedDraft, setLoadedDraft] = useState<StudioDraftState>(() =>
-    templateToStudioDraft(CARD_TEMPLATES[0]),
-  );
+  const [loadedDraft, setLoadedDraft] = useState<StudioDraftState>(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const sharedTpl = getDreamsShareTemplateById(params.get("template"));
+      if (sharedTpl) {
+        return dreamsTemplateToStudioDraft(sharedTpl, routeRepCode ?? null);
+      }
+    }
+    return templateToStudioDraft(CARD_TEMPLATES[0]);
+  });
   const [draftVersion, setDraftVersion] = useState(0);
+  const appliedUrlTemplateRef = useRef<string | null>(null);
 
   const [previewModalTemplate, setPreviewModalTemplate] = useState<{
     template: CardTemplate;
@@ -85,14 +95,26 @@ export default function Home({ routeRepCode }: HomeProps) {
   }, []);
 
   // Honor #builder hash on viral recipient redirects (e.g. /AA0233/#builder)
+  // and ?template=<id> shareable DREAMS template links
   useEffect(() => {
-    if (window.location.hash === "#builder") {
+    const params = new URLSearchParams(window.location.search);
+    const tplId = params.get("template");
+    const sharedTpl = getDreamsShareTemplateById(tplId);
+    if (sharedTpl) {
+      const key = `${sharedTpl.id}:${repCode ?? ""}:${repProfile?.name ?? ""}`;
+      if (appliedUrlTemplateRef.current !== key) {
+        appliedUrlTemplateRef.current = key;
+        setLoadedDraft(dreamsTemplateToStudioDraft(sharedTpl, repCode, repProfile));
+        setDraftVersion((v) => v + 1);
+      }
+    }
+    if (window.location.hash === "#builder" || sharedTpl) {
       window.setTimeout(() => {
         const el = document.getElementById("builder");
         el?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 150);
     }
-  }, []);
+  }, [repCode, repProfile]);
 
   const handleToggleTrackPreview = useCallback(
     (trackId: string, url: string | null) => {

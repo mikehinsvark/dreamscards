@@ -2,11 +2,18 @@ import { afterAll, describe, expect, it } from "vitest";
 import {
   buildCardSharePath,
   buildRenewalsForLifeUrl,
+  buildRenewalsForLifestyleUrl,
   buildRepReplicatedPath,
+  buildTemplateSharePath,
   buildViralBuilderPath,
+  DREAMS_SHARE_TEMPLATES,
   FEATURED_DEMO_REP_CODE,
+  getDreamsShareTemplateById,
   normalizeRepCode,
   normalizeRepHubGateCode,
+  OCCASION_OPTIONS,
+  OCCASION_WRITING_SUGGESTIONS,
+  renderDreamsTemplateMessage,
 } from "../shared/catalog";
 import { appRouter } from "./routers";
 import { closeDb } from "./db";
@@ -77,6 +84,60 @@ describe("Dreams AI Cards — Pure Rep & Viral Link Helpers", () => {
     expect(buildRenewalsForLifeUrl("AA0000")).toBe(
       "https://renewalsforlife.info/?refid=AA0000",
     );
+  });
+
+  it("provides writing suggestions for every occasion and 11 updated shareable DREAMS templates", () => {
+    for (const occ of OCCASION_OPTIONS) {
+      const list = OCCASION_WRITING_SUGGESTIONS[occ.id];
+      expect(Array.isArray(list)).toBe(true);
+      expect(list.length).toBeGreaterThanOrEqual(3);
+    }
+
+    expect(DREAMS_SHARE_TEMPLATES).toHaveLength(11);
+
+    const wave = getDreamsShareTemplateById("wave-of-opportunity");
+    const power = getDreamsShareTemplateById("power-business-plan");
+    expect(wave).not.toBeNull();
+    expect(power).not.toBeNull();
+
+    const waveRendered = renderDreamsTemplateMessage(wave!, "aa0233");
+    expect(waveRendered).toContain("7,500+");
+    expect(waveRendered).toContain("$800K+");
+    expect(waveRendered).toContain("220 Sandler");
+    expect(waveRendered).toContain("$18 PEPM");
+    expect(waveRendered).toContain("$30 PEPM");
+    expect(waveRendered).toContain("TruMark Health");
+    expect(waveRendered).toContain("DREAMS Tax");
+    expect(waveRendered).toContain("DREAMS Score AI");
+    expect(waveRendered).toContain("AI Leverage Lab");
+    expect(waveRendered).toContain("Who is your beneficiary?");
+    expect(waveRendered).toContain("https://renewalsforlife.info/?refid=AA0233");
+    expect(waveRendered).toContain("https://renewalsforlifestyle.com/AA0233/");
+    expect(waveRendered.length).toBeLessThanOrEqual(4000);
+
+    const powerRendered = renderDreamsTemplateMessage(power!, "AA4821");
+    expect(powerRendered).toContain("NAME THE NUMBER");
+    expect(powerRendered).toContain("Stop-Selling Test");
+    expect(powerRendered).toContain("CHOOSE A RESULT");
+    expect(powerRendered).toContain("PROTECT THE TIME");
+    expect(powerRendered).toContain("Think big and keep it simple.");
+    expect(powerRendered).toContain("https://renewalsforlifestyle.com/AA4821/");
+    expect(powerRendered.length).toBeLessThanOrEqual(4000);
+
+    expect(buildRenewalsForLifestyleUrl("aa0233")).toBe(
+      "https://renewalsforlifestyle.com/AA0233/",
+    );
+    expect(buildTemplateSharePath("wave-of-opportunity", "aa0233")).toBe(
+      "/AA0233?template=wave-of-opportunity#builder",
+    );
+
+    // Verify zero legacy brand or forbidden demo code strings remain in any DREAMS template
+    for (const tpl of DREAMS_SHARE_TEMPLATES) {
+      const combined = `${tpl.name} ${tpl.description} ${renderDreamsTemplateMessage(tpl, "AA0233")}`;
+      expect(combined).not.toMatch(/Virtual Financial/i);
+      expect(combined).not.toMatch(/\bWFG\b/);
+      expect(combined).not.toMatch(/AA003\b/);
+    }
   });
 });
 
