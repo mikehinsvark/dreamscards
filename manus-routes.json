@@ -1,9 +1,0 @@
-{
-  "routes": [
-    { "path": "/", "title": "Dreams AI Cards — AI Holiday, Birthday & All-Occasions Card Builder" },
-    { "path": "/reps", "title": "Rep Replication Hub — Dreams AI Cards" },
-    { "path": "/c/:slug", "title": "Shared AI Greeting Card — Dreams AI Cards" },
-    { "path": "/:repId/c/:slug", "title": "Rep-Attributed AI Greeting Card — Dreams AI Cards" },
-    { "path": "/:repId", "title": "Replicated Rep Studio — Dreams AI Cards" }
-  ]
-}
