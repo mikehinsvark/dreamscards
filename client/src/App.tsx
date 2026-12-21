@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { loginErrorMessage } from "./const";
+import { RepHubGateModal } from "./components/RepHubGateModal";
+import { RepHubGateProvider } from "./contexts/RepHubGateContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import CardViewer from "./pages/CardViewer";
 import Home from "./pages/Home";
@@ -55,8 +57,11 @@ function App() {
     <ErrorBoundary>
       <ThemeProvider defaultTheme="dark" switchable>
         <TooltipProvider>
-          <Toaster position="bottom-right" />
-          <Router />
+          <RepHubGateProvider>
+            <Toaster position="bottom-right" />
+            <Router />
+            <RepHubGateModal />
+          </RepHubGateProvider>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>

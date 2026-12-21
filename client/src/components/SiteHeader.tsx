@@ -4,6 +4,7 @@ import { Menu, Moon, Sparkles, Sun, Users, X } from "lucide-react";
 import { BRAND_ICON_URL, buildRepReplicatedPath } from "@shared/catalog";
 import { resolveMediaUrl } from "@/lib/runtimeUrls";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useRepHubGate } from "@/contexts/RepHubGateContext";
 import { cn } from "@/lib/utils";
 import type { Rep } from "../../../drizzle/schema";
 
@@ -22,6 +23,7 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { openGate } = useRepHubGate();
   const isLight = theme === "light";
 
   const homeHref = repCode ? buildRepReplicatedPath(repCode) : "/";
@@ -159,8 +161,9 @@ export function SiteHeader({
             )}
 
             {repCode && (
-              <Link
-                href={`/reps?code=${encodeURIComponent(repCode)}`}
+              <button
+                type="button"
+                onClick={openGate}
                 title={
                   repProfile?.name
                     ? `Hosted by ${repProfile.name} (${repCode})`
@@ -184,11 +187,12 @@ export function SiteHeader({
                     {repProfile.name}
                   </span>
                 )}
-              </Link>
+              </button>
             )}
 
-            <Link
-              href={repCode ? `/reps?code=${encodeURIComponent(repCode)}` : "/reps"}
+            <button
+              type="button"
+              onClick={openGate}
               className={cn(
                 "hidden sm:inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
                 isLight
@@ -203,7 +207,7 @@ export function SiteHeader({
                 )}
               />
               Rep Hub
-            </Link>
+            </button>
 
             <button
               type="button"
@@ -300,9 +304,12 @@ export function SiteHeader({
                 </button>
               ))}
             </div>
-            <Link
-              href={repCode ? `/reps?code=${encodeURIComponent(repCode)}` : "/reps"}
-              onClick={() => setMenuOpen(false)}
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                openGate();
+              }}
               className={cn(
                 "flex w-full items-center justify-center gap-2 rounded-lg border px-3 py-2 text-xs font-semibold",
                 isLight
@@ -312,7 +319,7 @@ export function SiteHeader({
             >
               <Users className="h-3.5 w-3.5" />
               Open Rep Replication Hub
-            </Link>
+            </button>
           </div>
         )}
       </div>

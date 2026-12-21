@@ -99,6 +99,24 @@ export function normalizeRepCode(raw?: string | null): string | null {
 }
 
 /**
+ * Strict Rep Hub Access Gate validation: accepts "AA" followed by exactly 4 digits
+ * (case-insensitive, e.g. "aa0000" -> "AA0000", "AA0233" -> "AA0233").
+ */
+export function normalizeRepHubGateCode(raw?: string | null): string | null {
+  if (!raw) return null;
+  const cleaned = raw.trim().toUpperCase();
+  if (!/^AA\d{4}$/.test(cleaned)) return null;
+  return cleaned;
+}
+
+/**
+ * Build a rep's replicated Explore Dreams (renewalsforlife.info) URL.
+ */
+export function buildRenewalsForLifeUrl(repCode: string): string {
+  return `https://renewalsforlife.info/?refid=${encodeURIComponent(repCode)}`;
+}
+
+/**
  * Build the permanent recipient URL path for a published card.
  */
 export function buildCardSharePath(slug: string, repCode?: string | null): string {

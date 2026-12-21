@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import {
   buildCardSharePath,
+  buildRenewalsForLifeUrl,
   buildRepReplicatedPath,
   CARD_TEMPLATES,
   type CardTemplate,
@@ -35,6 +36,7 @@ import {
 import { GlowCard } from "@/components/GlowCard";
 import { useRepAttribution } from "@/hooks/useRepAttribution";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useRepHubGate } from "@/contexts/RepHubGateContext";
 import { cn } from "@/lib/utils";
 import { resolveMediaUrl } from "@/lib/runtimeUrls";
 
@@ -56,6 +58,7 @@ const PAGE_SECTIONS: SectionNavItem[] = [
 export default function Home({ routeRepCode }: HomeProps) {
   const { repCode, repProfile, sourceCardSlug } = useRepAttribution(routeRepCode);
   const { theme } = useTheme();
+  const { openGate } = useRepHubGate();
   const isLight = theme === "light";
 
   const [loadedDraft, setLoadedDraft] = useState<StudioDraftState>(() =>
@@ -259,7 +262,7 @@ export default function Home({ routeRepCode }: HomeProps) {
 
                 <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href={`https://renewalsforlife.info/?refid=${encodeURIComponent(repCode)}`}
+                    href={buildRenewalsForLifeUrl(repCode)}
                     target="_blank"
                     rel="noreferrer"
                     className={cn(
@@ -686,17 +689,14 @@ export default function Home({ routeRepCode }: HomeProps) {
                 >
                   Preview /{FEATURED_DEMO_REP_CODE}
                 </Link>
-                <Link
-                  href={
-                    repCode
-                      ? `/reps?code=${encodeURIComponent(repCode)}`
-                      : `/reps?code=${FEATURED_DEMO_REP_CODE}`
-                  }
+                <button
+                  type="button"
+                  onClick={openGate}
                   className="flex-1 lg:flex-none whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-xl bg-[#b91c1c] px-5 py-2.5 text-xs font-bold text-[#ffdd76] shadow-md transition-colors hover:bg-[#991b1b]"
                 >
                   <span>Open Rep Replication Hub</span>
                   <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
+                </button>
               </div>
             </div>
           </div>
@@ -747,15 +747,16 @@ export default function Home({ routeRepCode }: HomeProps) {
             >
               Send a Free Card
             </button>
-            <Link
-              href={repCode ? `/reps?code=${encodeURIComponent(repCode)}` : "/reps"}
+            <button
+              type="button"
+              onClick={openGate}
               className={cn(
                 "transition-colors",
                 isLight ? "hover:text-[#b91c1c]" : "hover:text-[#fca5a5]",
               )}
             >
               Rep Replication Hub
-            </Link>
+            </button>
             <Link
               href={buildCardSharePath("christmas-2026-showcase", effectiveDemoRep)}
               className={cn(

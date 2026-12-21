@@ -14,6 +14,7 @@ import {
   Eye,
   FileSpreadsheet,
   GraduationCap,
+  KeyRound,
   Loader2,
   Mail,
   Phone,
@@ -22,6 +23,7 @@ import {
   Save,
   Search,
   Settings2,
+  ShieldCheck,
   Sparkles,
   TrendingUp,
   UserCheck,
@@ -30,26 +32,20 @@ import {
 import { toast } from "sonner";
 import {
   buildCardSharePath,
+  buildRenewalsForLifeUrl,
   buildRepReplicatedPath,
   FEATURED_DEMO_REP_CODE,
   getOccasionLabel,
-  normalizeRepCode,
+  normalizeRepHubGateCode,
 } from "@shared/catalog";
 import { trpc } from "@/lib/trpc";
 import { buildPublicSiteUrl, CANONICAL_PUBLIC_ORIGIN } from "@/lib/runtimeUrls";
 import { SiteHeader } from "@/components/SiteHeader";
+import { RepHubGateModal } from "@/components/RepHubGateModal";
 import { GlowCard } from "@/components/GlowCard";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useRepHubGate } from "@/contexts/RepHubGateContext";
 import { cn } from "@/lib/utils";
-
-function readInitialRepCode(): string {
-  if (typeof window === "undefined") return FEATURED_DEMO_REP_CODE;
-  const params = new URLSearchParams(window.location.search);
-  const fromQuery = normalizeRepCode(
-    params.get("code") || params.get("rep") || params.get("refid"),
-  );
-  return fromQuery ?? FEATURED_DEMO_REP_CODE;
-}
 
 function escapeCsvCell(value: string | number | null | undefined): string {
   const str = String(value ?? "");
@@ -61,10 +57,11 @@ function escapeCsvCell(value: string | number | null | undefined): string {
 
 export default function RepHub() {
   const { theme } = useTheme();
+  const { unlockedCode, openGate, unlockWithCode } = useRepHubGate();
   const isLight = theme === "light";
 
-  const [lookupCode, setLookupCode] = useState<string>(readInitialRepCode);
-  const [activeCode, setActiveCode] = useState<string>(readInitialRepCode);
+  const activeCode = unlockedCode ?? FEATURED_DEMO_REP_CODE;
+  const isUnlocked = Boolean(unlockedCode);
 
   const [formRepCode, setFormRepCode] = useState(activeCode);
   const [formName, setFormName] = useState("");
@@ -77,6 +74,7 @@ export default function RepHub() {
 
   const [copiedPath, setCopiedPath] = useState(false);
   const [copiedQuery, setCopiedQuery] = useState(false);
+  const [copiedExplore, setCopiedExplore] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [copiedScript, setCopiedScript] = useState(false);
   const [sharingFilter, setSharingFilter] = useState("");
@@ -87,21 +85,20 @@ export default function RepHub() {
 
   const dashboardQuery = trpc.reps.getProfile.useQuery(
     { repCode: activeCode },
-    { enabled: Boolean(activeCode) },
+    { enabled: isUnlocked },
   );
 
   const sheetStatusQuery = trpc.reps.getSheetStatus.useQuery(
     { repCode: activeCode },
-    { enabled: Boolean(activeCode) },
+    { enabled: isUnlocked },
   );
-
-  const directoryQuery = trpc.reps.listDirectory.useQuery();
 
   const upsertMutation = trpc.reps.upsertProfile.useMutation({
     onSuccess: (res) => {
       const savedCode = res.rep?.repCode ?? activeCode;
-      setActiveCode(savedCode);
-      setLookupCode(savedCode);
+      if (normalizeRepHubGateCode(savedCode)) {
+        unlockWithCode(savedCode);
+      }
       void utils.reps.getProfile.invalidate({ repCode: savedCode });
       void utils.reps.listDirectory.invalidate();
       void utils.reps.getSheetStatus.invalidate({ repCode: savedCode });
@@ -164,7 +161,7 @@ export default function RepHub() {
   );
 
   // Authentic Dreams ecosystem URLs auto-replicated for this rep's code
-  const renewalsForLifeUrl = `https://renewalsforlife.info/?refid=${encodeURIComponent(activeCode)}`;
+  const renewalsForLifeUrl = buildRenewalsForLifeUrl(activeCode);
   const aiLeverageLabUrl = "https://aileveragelab.pro/";
   const renewalsForLifestyleRepUrl = `https://renewalsforlifestyle.com/${encodeURIComponent(activeCode)}/`;
   const renewalsForLifestyleMainUrl = "https://renewalsforlifestyle.com";
@@ -198,22 +195,11 @@ export default function RepHub() {
     });
   }, [analytics?.recentCards, sharingFilter, onlyViralChain]);
 
-  const handleLookupSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const normalized = normalizeRepCode(lookupCode);
-    if (!normalized) {
-      toast.error("Enter a valid Rep ID (2–24 letters or numbers, e.g. AA0233).");
-      return;
-    }
-    setActiveCode(normalized);
-    setLookupCode(normalized);
-  };
-
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
-    const normalized = normalizeRepCode(formRepCode);
+    const normalized = normalizeRepHubGateCode(formRepCode);
     if (!normalized) {
-      toast.error("Rep ID must be 2–24 alphanumeric characters (e.g. AA0233).");
+      toast.error("Rep ID must be AA followed by 4 digits (e.g. AA0000 or AA0233).");
       return;
     }
     if (!formName.trim()) {
@@ -267,15 +253,18 @@ export default function RepHub() {
     }
   };
 
-  const copyText = async (text: string, kind: "path" | "query") => {
+  const copyText = async (text: string, kind: "path" | "query" | "explore") => {
     try {
       await navigator.clipboard.writeText(text);
       if (kind === "path") {
         setCopiedPath(true);
         window.setTimeout(() => setCopiedPath(false), 2000);
-      } else {
+      } else if (kind === "query") {
         setCopiedQuery(true);
         window.setTimeout(() => setCopiedQuery(false), 2000);
+      } else {
+        setCopiedExplore(true);
+        window.setTimeout(() => setCopiedExplore(false), 2000);
       }
       toast.success("Replicated link copied!");
     } catch {
@@ -370,6 +359,22 @@ export default function RepHub() {
     ? "border-[#14532d]/20 bg-[#f9fbf9] text-[#081f14] placeholder:text-[#2b4236]/45 focus:border-[#b91c1c]"
     : "border-white/15 bg-[#04120c]/90 text-white placeholder:text-emerald-200/40 focus:border-[#ef4444]";
 
+  // Direct visits to /reps always pass through the AA#### Rep Hub Access Gate first
+  if (!isUnlocked) {
+    return (
+      <div
+        className={cn(
+          "min-h-screen transition-colors duration-300",
+          isLight ? "bg-[#fdfbf7] text-[#081f14]" : "bg-[#04120c] text-[#f6faf7]",
+        )}
+      >
+        <SiteHeader compact />
+        <main className="dreams-cosmic-bg min-h-[calc(100vh-64px)]" />
+        <RepHubGateModal blockingPage />
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
@@ -410,6 +415,19 @@ export default function RepHub() {
                   <Sparkles className="h-3.5 w-3.5" />
                   Send a Free Card Now
                 </Link>
+                <span className="opacity-40">·</span>
+                <a
+                  href={renewalsForLifeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={cn(
+                    "inline-flex items-center gap-1 text-xs font-bold hover:underline",
+                    isLight ? "text-[#14532d]" : "text-[#ffdd76]",
+                  )}
+                >
+                  Explore Dreams
+                  <ExternalLink className="h-3 w-3" />
+                </a>
               </div>
               <div
                 className={cn(
@@ -418,6 +436,17 @@ export default function RepHub() {
                 )}
               >
                 <span>◈ Dreams Rep Replication Hub</span>
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono-tech text-[10.5px] font-bold tracking-wider",
+                    isLight
+                      ? "border-[#15803d]/30 bg-[#dcfce7] text-[#14532d]"
+                      : "border-[#4ade80]/45 bg-[#16a34a]/22 text-[#86efac]",
+                  )}
+                >
+                  <ShieldCheck className="h-3 w-3" />
+                  REP {activeCode}
+                </span>
               </div>
               <h1
                 className={cn(
@@ -437,78 +466,35 @@ export default function RepHub() {
               </h1>
             </div>
 
-            <form
-              onSubmit={handleLookupSubmit}
-              className={cn(
-                "flex items-center gap-2 rounded-2xl border p-2 w-full lg:w-auto",
-                isLight
-                  ? "border-[#14532d]/20 bg-white shadow-sm"
-                  : "border-white/15 bg-[#0a2417]/92",
-              )}
-            >
-              <input
-                type="text"
-                value={lookupCode}
-                onChange={(e) => setLookupCode(e.target.value.toUpperCase())}
-                placeholder="Enter Rep ID (e.g. AA0233)"
-                aria-label="Inspect or load Rep ID"
-                className={cn(
-                  "w-full lg:w-52 bg-transparent px-3 py-1.5 font-mono-tech text-xs outline-none",
-                  isLight
-                    ? "text-[#081f14] placeholder:text-[#2b4236]/50"
-                    : "text-white placeholder:text-emerald-200/45",
-                )}
-              />
-              <button
-                type="submit"
-                className={cn(
-                  "shrink-0 rounded-xl border px-4 py-2 text-xs font-bold transition-colors",
-                  isLight
-                    ? "border-[#b91c1c] bg-[#b91c1c] text-white hover:bg-[#991b1b]"
-                    : "bg-[#dc2626]/22 border-[#ef4444]/50 text-[#fecaca] hover:bg-[#dc2626]/35",
-                )}
+            <div className="flex flex-wrap sm:flex-nowrap shrink-0 items-center gap-2.5 w-full lg:w-auto">
+              <a
+                href={renewalsForLifeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#15803d] via-[#16a34a] to-[#14532d] px-5 py-3 text-xs font-extrabold text-white shadow-[0_0_24px_rgba(22,163,74,0.34)] ring-1 ring-[#ffdd76]/45 transition-all hover:brightness-110 active:scale-[0.98]"
               >
-                Load Rep ID
-              </button>
-            </form>
-          </div>
+                <span>Explore Dreams</span>
+                <span className="rounded-md bg-black/20 px-1.5 py-0.5 font-mono-tech text-[10px] text-[#ffdd76]">
+                  {activeCode}
+                </span>
+                <ArrowUpRight className="h-4 w-4 text-[#ffdd76]" />
+              </a>
 
-          {/* Active Directory Quick Chips */}
-          {directoryQuery.data && directoryQuery.data.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span
+              <button
+                type="button"
+                onClick={openGate}
                 className={cn(
-                  "text-[11px] font-semibold uppercase tracking-[0.14em]",
-                  isLight ? "text-[#2b4236]" : "text-emerald-100/65",
+                  "flex-1 sm:flex-none whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-2xl border px-4 py-3 text-xs font-bold transition-colors",
+                  isLight
+                    ? "border-[#14532d]/22 bg-white text-[#14532d] shadow-sm hover:border-[#b91c1c] hover:text-[#b91c1c]"
+                    : "border-white/15 bg-[#0a2417]/92 text-emerald-50 hover:border-[#ffdd76]/50 hover:text-[#ffdd76]",
                 )}
               >
-                Active Rep Profiles:
-              </span>
-              {directoryQuery.data.map((r) => (
-                <button
-                  key={r.repCode}
-                  type="button"
-                  onClick={() => {
-                    setActiveCode(r.repCode);
-                    setLookupCode(r.repCode);
-                  }}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                    r.repCode === activeCode
-                      ? isLight
-                        ? "border-[#14532d] bg-[#14532d] text-white"
-                        : "border-[#4ade80]/60 bg-[#16a34a]/22 text-[#86efac]"
-                      : isLight
-                        ? "border-[#14532d]/20 bg-white text-[#081f14] hover:border-[#b91c1c]"
-                        : "border-white/15 bg-white/5 text-emerald-100/80 hover:border-[#ef4444]/50 hover:text-white",
-                  )}
-                >
-                  <span className="font-mono-tech font-bold">{r.repCode}</span>
-                  <span className="opacity-75">· {r.name}</span>
-                </button>
-              ))}
+                <KeyRound className="h-3.5 w-3.5" />
+                Switch Rep Code
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Live Attribution & Viral Sharing KPI Telemetry Row */}
           <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
@@ -1259,7 +1245,7 @@ export default function RepHub() {
                     rel="noreferrer"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#b91c1c] px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:brightness-110"
                   >
-                    <span>Explore RenewalsForLife.info</span>
+                    <span>Explore Dreams · RenewalsForLife.info</span>
                     <ArrowUpRight className="h-4 w-4 text-[#ffdd76]" />
                   </a>
                   <span className="text-[10px] opacity-60 text-center">
@@ -1738,7 +1724,51 @@ export default function RepHub() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                    <div>
+                      <span
+                        className={cn(
+                          "text-[10px] font-semibold uppercase tracking-wider",
+                          isLight ? "text-[#2b4236]" : "text-emerald-100/65",
+                        )}
+                      >
+                        Explore Dreams Replicated Site (renewalsforlife.info)
+                      </span>
+                      <div
+                        className={cn(
+                          "mt-1 flex items-center gap-1.5 rounded-xl border p-1.5",
+                          inputClass,
+                        )}
+                      >
+                        <input
+                          type="text"
+                          readOnly
+                          value={renewalsForLifeUrl}
+                          className={cn(
+                            "flex-1 bg-transparent px-2 font-mono-tech text-[11px] outline-none",
+                            isLight ? "text-[#14532d]" : "text-[#ffdd76]",
+                          )}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => copyText(renewalsForLifeUrl, "explore")}
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors",
+                            isLight
+                              ? "bg-[#14532d] text-white hover:bg-[#166534]"
+                              : "bg-[#ffdd76]/18 text-[#ffdd76] hover:bg-[#ffdd76]/30",
+                          )}
+                        >
+                          {copiedExplore ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Copy className="h-3 w-3" />
+                          )}
+                          Copy
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                       <Link
                         href={`${replicatedPath}#builder`}
                         className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#dc2626] to-[#b91c1c] py-2.5 px-3 text-xs font-extrabold text-white shadow-sm hover:brightness-110"
@@ -1746,6 +1776,15 @@ export default function RepHub() {
                         <Sparkles className="h-3.5 w-3.5 text-[#ffdd76]" />
                         Send a Free Card
                       </Link>
+                      <a
+                        href={renewalsForLifeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#15803d] to-[#14532d] py-2.5 px-3 text-xs font-extrabold text-white shadow-sm hover:brightness-110"
+                      >
+                        <span>Explore Dreams</span>
+                        <ExternalLink className="h-3.5 w-3.5 text-[#ffdd76]" />
+                      </a>
                       <Link
                         href={replicatedPath}
                         className={cn(

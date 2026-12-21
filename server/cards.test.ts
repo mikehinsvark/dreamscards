@@ -1,10 +1,12 @@
 import { afterAll, describe, expect, it } from "vitest";
 import {
   buildCardSharePath,
+  buildRenewalsForLifeUrl,
   buildRepReplicatedPath,
   buildViralBuilderPath,
   FEATURED_DEMO_REP_CODE,
   normalizeRepCode,
+  normalizeRepHubGateCode,
 } from "../shared/catalog";
 import { appRouter } from "./routers";
 import { closeDb } from "./db";
@@ -56,6 +58,25 @@ describe("Dreams AI Cards — Pure Rep & Viral Link Helpers", () => {
       "/AA0233?from=xmas-demo-123#builder",
     );
     expect(buildRepReplicatedPath("aa0233")).toBe("/AA0233");
+  });
+
+  it("enforces AA + 4 digits for the Rep Hub Access Gate and builds Explore Dreams URLs", () => {
+    expect(normalizeRepHubGateCode("AA0000")).toBe("AA0000");
+    expect(normalizeRepHubGateCode("aa0233")).toBe("AA0233");
+    expect(normalizeRepHubGateCode(" aa9999 ")).toBe("AA9999");
+    expect(normalizeRepHubGateCode("AA4821")).toBe("AA4821");
+    expect(normalizeRepHubGateCode("BB0233")).toBeNull();
+    expect(normalizeRepHubGateCode("AA023")).toBeNull();
+    expect(normalizeRepHubGateCode("AA02334")).toBeNull();
+    expect(normalizeRepHubGateCode("AA02A3")).toBeNull();
+    expect(normalizeRepHubGateCode("1234")).toBeNull();
+    expect(normalizeRepHubGateCode("")).toBeNull();
+    expect(buildRenewalsForLifeUrl("AA0233")).toBe(
+      "https://renewalsforlife.info/?refid=AA0233",
+    );
+    expect(buildRenewalsForLifeUrl("AA0000")).toBe(
+      "https://renewalsforlife.info/?refid=AA0000",
+    );
   });
 });
 
