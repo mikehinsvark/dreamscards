@@ -257,22 +257,39 @@ export default function Home({ routeRepCode }: HomeProps) {
                   </div>
                 </div>
 
-                {repProfile?.contactUrl && (
+                <div className="flex flex-wrap items-center gap-2">
                   <a
-                    href={repProfile.contactUrl}
+                    href={`https://renewalsforlife.info/?refid=${encodeURIComponent(repCode)}`}
                     target="_blank"
                     rel="noreferrer"
                     className={cn(
                       "inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors",
                       isLight
-                        ? "border-[#b91c1c]/35 bg-[#fff5f5] text-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
-                        : "border-[#ef4444]/45 bg-[#dc2626]/18 text-[#fecaca] hover:bg-[#dc2626]/30",
+                        ? "border-[#14532d]/35 bg-[#e8f5ec] text-[#14532d] hover:bg-[#14532d] hover:text-white"
+                        : "border-[#4ade80]/45 bg-[#16a34a]/20 text-[#86efac] hover:bg-[#16a34a]/35 hover:text-white",
                     )}
                   >
-                    Partner Portal
+                    Explore Dreams
                     <ExternalLink className="h-3 w-3" />
                   </a>
-                )}
+
+                  {repProfile?.contactUrl && (
+                    <a
+                      href={repProfile.contactUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-[11px] font-semibold transition-colors",
+                        isLight
+                          ? "border-[#b91c1c]/35 bg-[#fff5f5] text-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
+                          : "border-[#ef4444]/45 bg-[#dc2626]/18 text-[#fecaca] hover:bg-[#dc2626]/30",
+                      )}
+                    >
+                      Partner Portal
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                </div>
               </div>
             )}
 
