@@ -1,0 +1,347 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@source "../../node_modules/streamdown/dist/*.js";
+@source "../../node_modules/@streamdown/code/dist/*.js";
+@source "../../node_modules/@streamdown/mermaid/dist/*.js";
+@source "../../node_modules/@streamdown/math/dist/*.js";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --dreams-pine-950: #04120c;
+  --dreams-obsidian: #05160e;
+  --dreams-pine-900: #0a2417;
+  --dreams-pine-800: #123a26;
+  --dreams-crimson: #dc2626;
+  --dreams-crimson-bright: #ef4444;
+  --dreams-emerald: #34d399;
+  --dreams-holly: #22c55e;
+  --dreams-gold: #f3c96c;
+  --dreams-gold-bright: #ffdd76;
+
+  --radius: 0.85rem;
+  --background: #04120c;
+  --foreground: #f6faf7;
+  --card: #0a2417;
+  --card-foreground: #f6faf7;
+  --popover: #0a2417;
+  --popover-foreground: #f6faf7;
+  --primary: #dc2626;
+  --primary-foreground: #ffffff;
+  --secondary: #123a26;
+  --secondary-foreground: #f6faf7;
+  --muted: #0d2b1c;
+  --muted-foreground: #a7c4b5;
+  --accent: #f3c96c;
+  --accent-foreground: #04120c;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: rgba(134, 239, 172, 0.16);
+  --input: rgba(134, 239, 172, 0.2);
+  --ring: #ef4444;
+}
+
+@layer base {
+  html {
+    font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    scroll-behavior: smooth;
+    background-color: #04120c;
+  }
+
+  html[data-theme="light"] {
+    background-color: #fdfbf7;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [type="button"]:not(:disabled),
+  [type="submit"]:not(:disabled),
+  a[href],
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+.font-display {
+  font-family: "Cormorant Garamond", Georgia, serif;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+
+/* Signature Christmas Crimson, Gold & Holly Green top luminous accent bar */
+.dreams-top-bar {
+  height: 3px;
+  background: linear-gradient(
+    90deg,
+    #dc2626 0%,
+    #ef4444 22%,
+    #ffdd76 50%,
+    #22c55e 76%,
+    #dc2626 100%
+  );
+  box-shadow: 0 0 18px rgba(220, 38, 38, 0.48);
+}
+
+/* Deep Christmas evergreen velvet hero mesh with warm crimson & gold glow */
+.dreams-cosmic-bg {
+  background:
+    radial-gradient(ellipse 65% 55% at 16% 12%, rgba(220, 38, 38, 0.2), transparent 62%),
+    radial-gradient(ellipse 58% 50% at 84% 18%, rgba(34, 197, 94, 0.16), transparent 58%),
+    radial-gradient(ellipse 56% 48% at 52% 96%, rgba(243, 201, 108, 0.11), transparent 60%),
+    linear-gradient(180deg, #04120c 0%, #082115 54%, #05150d 100%);
+}
+
+.dreams-dark-section {
+  background:
+    radial-gradient(ellipse 58% 45% at 86% 10%, rgba(220, 38, 38, 0.16), transparent 60%),
+    radial-gradient(ellipse 54% 46% at 12% 90%, rgba(34, 197, 94, 0.14), transparent 62%),
+    linear-gradient(180deg, #05160e 0%, #0a2518 50%, #04120c 100%);
+}
+
+.dreams-light-ice {
+  background:
+    radial-gradient(ellipse 65% 44% at 12% 0%, rgba(220, 38, 38, 0.075), transparent 60%),
+    radial-gradient(ellipse 54% 46% at 92% 100%, rgba(22, 163, 74, 0.08), transparent 58%),
+    linear-gradient(180deg, #fdfbf7 0%, #f6efe7 100%);
+}
+
+.dreams-light-mint {
+  background:
+    radial-gradient(ellipse 62% 45% at 88% 0%, rgba(22, 163, 74, 0.1), transparent 60%),
+    radial-gradient(ellipse 55% 42% at 10% 100%, rgba(220, 38, 38, 0.07), transparent 58%),
+    linear-gradient(180deg, #f3fbf5 0%, #e8f5ec 100%);
+}
+
+/* Light Mode (Snowy Ivory, Christmas Crimson & Holly Evergreen) overrides */
+html[data-theme="light"] .dreams-cosmic-bg {
+  background:
+    radial-gradient(ellipse 62% 52% at 14% 10%, rgba(220, 38, 38, 0.1), transparent 60%),
+    radial-gradient(ellipse 56% 50% at 86% 16%, rgba(22, 163, 74, 0.11), transparent 58%),
+    radial-gradient(ellipse 55% 46% at 50% 96%, rgba(243, 201, 108, 0.14), transparent 60%),
+    linear-gradient(180deg, #fffdfa 0%, #f8f2ea 54%, #eef7f0 100%);
+}
+
+html[data-theme="light"] .dreams-dark-section {
+  background:
+    radial-gradient(ellipse 60% 45% at 86% 8%, rgba(220, 38, 38, 0.09), transparent 60%),
+    radial-gradient(ellipse 54% 46% at 12% 92%, rgba(22, 163, 74, 0.09), transparent 62%),
+    linear-gradient(180deg, #fcf4f2 0%, #f8ebe8 52%, #f4f9f5 100%);
+}
+
+/* =====================================================================
+   Dreams Mouse-Following Spotlight Glow Cards (Reduced-Motion Safe)
+   ===================================================================== */
+.dreams-glow-card {
+  position: relative;
+  isolation: isolate;
+  --mx: 50%;
+  --my: 50%;
+  --glow-rgb: 239, 68, 68;
+  --glow-secondary-rgb: 243, 201, 108;
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 260ms ease,
+    border-color 260ms ease;
+}
+
+.dreams-glow-card::before,
+.dreams-glow-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+}
+
+/* Soft localized spotlight strictly behind foreground text (z-index: 0) */
+.dreams-glow-card::before {
+  z-index: 0;
+  background: radial-gradient(
+    360px circle at var(--mx) var(--my),
+    rgba(var(--glow-rgb), 0.19),
+    rgba(var(--glow-secondary-rgb), 0.08) 42%,
+    transparent 74%
+  );
+}
+
+/* Illuminated border hairline following pointer */
+.dreams-glow-card::after {
+  z-index: 0;
+  padding: 1.5px;
+  background: radial-gradient(
+    260px circle at var(--mx) var(--my),
+    rgba(var(--glow-rgb), 0.85),
+    rgba(var(--glow-secondary-rgb), 0.45) 45%,
+    transparent 75%
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.dreams-glow-card:hover::before,
+.dreams-glow-card:hover::after,
+.dreams-glow-card:focus-within::before,
+.dreams-glow-card:focus-within::after {
+  opacity: 1;
+}
+
+.dreams-glow-card:hover {
+  transform: translateY(-3px);
+}
+
+.dreams-glow-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dreams-glow-card {
+    transition: none;
+  }
+  .dreams-glow-card:hover {
+    transform: none;
+  }
+}
+
+/* 3D perspective helpers for Hero Carousel & Two-Sided Keepsake Flip */
+.perspective-1400 {
+  perspective: 1400px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Ambient Motion Keyframes */
+@keyframes kenBurnsSlow {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+.animate-ken-burns {
+  animation: kenBurnsSlow 9s ease-in-out infinite alternate;
+}
+
+@keyframes snowfallDrift {
+  0% {
+    transform: translate3d(0, -10%, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  90% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: translate3d(24px, 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sparkleFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.6);
+    opacity: 0.15;
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) scale(1.25);
+    opacity: 0.95;
+  }
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, -12%, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  90% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-18px, 108vh, 0) rotate(520deg);
+    opacity: 0;
+  }
+}
+
+@keyframes bokehPulse {
+  0%,
+  100% {
+    transform: scale(0.92) translate3d(0, 0, 0);
+    opacity: 0.2;
+  }
+  50% {
+    transform: scale(1.18) translate3d(10px, -14px, 0);
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ken-burns,
+  .ambient-particle {
+    animation: none !important;
+  }
+}

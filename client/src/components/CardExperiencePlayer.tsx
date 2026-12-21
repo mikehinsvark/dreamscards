@@ -1,0 +1,897 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  Film,
+  FlipHorizontal2,
+  Music,
+  Pause,
+  Play,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
+import {
+  type AmbientEffectId,
+  type BorderStyleId,
+  BRAND_ICON_URL,
+  type CardFormatId,
+  type FontStyleId,
+  getFormatLabel,
+  getMusicTrackById,
+  getOccasionLabel,
+  getThemeById,
+  type MusicTrackId,
+  type ThemeId,
+} from "@shared/catalog";
+import { AmbientParticles } from "./AmbientParticles";
+import { cn } from "@/lib/utils";
+import { resolveMediaUrl } from "@/lib/runtimeUrls";
+import type { Rep } from "../../../drizzle/schema";
+
+export interface PlayableMediaItem {
+  id?: string | number;
+  mediaType: "image" | "video";
+  url: string;
+  caption?: string | null;
+}
+
+export interface PlayableCardData {
+  slug?: string;
+  occasion: string;
+  cardFormat: CardFormatId;
+  title: string;
+  subtitle?: string | null;
+  recipientName: string;
+  senderName: string;
+  message: string;
+  themeId: ThemeId;
+  fontStyle: FontStyleId;
+  borderStyle: BorderStyleId;
+  ambientEffect: AmbientEffectId;
+  musicTrackId: MusicTrackId;
+  media: PlayableMediaItem[];
+  repCode?: string | null;
+  repProfile?: Rep | null;
+}
+
+interface CardExperiencePlayerProps {
+  card: PlayableCardData;
+  mode: "embedded" | "modal" | "fullscreen";
+  onClose?: () => void;
+  onViralBuildClick?: () => void;
+  onCustomizeClick?: () => void;
+  autoStartAudio?: boolean;
+}
+
+export function CardExperiencePlayer({
+  card,
+  mode,
+  onClose,
+  onViralBuildClick,
+  onCustomizeClick,
+  autoStartAudio = false,
+}: CardExperiencePlayerProps) {
+  const theme = useMemo(() => getThemeById(card.themeId), [card.themeId]);
+  const musicTrack = useMemo(
+    () => getMusicTrackById(card.musicTrackId),
+    [card.musicTrackId],
+  );
+
+  const slides = useMemo<PlayableMediaItem[]>(
+    () =>
+      card.media.length > 0
+        ? card.media
+        : [
+            {
+              mediaType: "image",
+              url: "/manus-storage/public/async-images/DDk2GKb0K8pv2RRMFHgjoY/image-1.webp",
+              caption: card.subtitle || card.title,
+            },
+          ],
+    [card.media, card.subtitle, card.title],
+  );
+
+  const [viewStyle, setViewStyle] = useState<"slideshow" | "two-sided">(
+    card.cardFormat === "cinematic-slideshow" ? "slideshow" : "two-sided",
+  );
+  const [isFlipped, setIsFlipped] = useState(false);
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [isPlayingSlideshow, setIsPlayingSlideshow] = useState(true);
+
+  // Audio states with iPhone-friendly tap-to-play handling
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [isAudioPlaying, setIsAudioPlaying] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [volume, setVolume] = useState(0.65);
+  const [needsAudioTapBanner, setNeedsAudioTapBanner] = useState(false);
+
+  // Touch swipe tracking
+  const swipeStartRef = useRef<number | null>(null);
+
+  // Keep viewStyle synchronized when previewing different formats in the Studio
+  useEffect(() => {
+    setViewStyle(
+      card.cardFormat === "cinematic-slideshow" ? "slideshow" : "two-sided",
+    );
+    setIsFlipped(false);
+  }, [card.cardFormat]);
+
+  // Clamp slide index if user removes slides in Studio
+  useEffect(() => {
+    if (slideIndex >= slides.length) {
+      setSlideIndex(0);
+    }
+  }, [slides.length, slideIndex]);
+
+  const currentSlide = slides[slideIndex] ?? slides[0];
+
+  const nextSlide = useCallback(() => {
+    setSlideIndex((prev) => (prev + 1) % slides.length);
+  }, [slides.length]);
+
+  const prevSlide = useCallback(() => {
+    setSlideIndex((prev) => (prev - 1 + slides.length) % slides.length);
+  }, [slides.length]);
+
+  // Automatic image slideshow timer (videos advance on onEnded)
+  useEffect(() => {
+    if (!isPlayingSlideshow || slides.length <= 1) return;
+    if (viewStyle === "two-sided" && isFlipped) return;
+    if (currentSlide?.mediaType === "video") return;
+
+    const timer = window.setInterval(nextSlide, 5200);
+    return () => window.clearInterval(timer);
+  }, [
+    isPlayingSlideshow,
+    slides.length,
+    viewStyle,
+    isFlipped,
+    currentSlide?.mediaType,
+    nextSlide,
+  ]);
+
+  // Audio playback lifecycle (autoplay attempt + graceful iOS tap-to-play banner)
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    audio.volume = isMuted ? 0 : volume;
+    if (!musicTrack.url) {
+      audio.pause();
+      setIsAudioPlaying(false);
+      setNeedsAudioTapBanner(false);
+      return;
+    }
+
+    if (autoStartAudio && mode !== "embedded") {
+      audio
+        .play()
+        .then(() => {
+          setIsAudioPlaying(true);
+          setNeedsAudioTapBanner(false);
+        })
+        .catch(() => {
+          setIsAudioPlaying(false);
+          setNeedsAudioTapBanner(true);
+        });
+    } else if (mode === "embedded") {
+      setNeedsAudioTapBanner(false);
+    }
+  }, [musicTrack.url, autoStartAudio, mode]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = isMuted ? 0 : volume;
+    }
+  }, [volume, isMuted]);
+
+  const toggleAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !musicTrack.url) return;
+    if (audio.paused) {
+      audio
+        .play()
+        .then(() => {
+          setIsAudioPlaying(true);
+          setNeedsAudioTapBanner(false);
+        })
+        .catch(() => {
+          setNeedsAudioTapBanner(true);
+        });
+    } else {
+      audio.pause();
+      setIsAudioPlaying(false);
+    }
+  }, [musicTrack.url]);
+
+  // Keyboard shortcuts for fullscreen & modal playback
+  useEffect(() => {
+    if (mode === "embedded") return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && onClose) onClose();
+      if (e.key === "ArrowRight") nextSlide();
+      if (e.key === "ArrowLeft") prevSlide();
+      if (e.key === "f" || e.key === "F") {
+        setViewStyle("two-sided");
+        setIsFlipped((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mode, onClose, nextSlide, prevSlide]);
+
+  const titleFontClass =
+    card.fontStyle === "modern-sans"
+      ? "font-sans font-extrabold tracking-tight"
+      : card.fontStyle === "classic-script"
+        ? "font-display italic font-semibold"
+        : "font-display font-bold";
+
+  const frameBorderClass =
+    card.borderStyle === "luminous-cyan"
+      ? "ring-2 ring-[#ef4444]/80 shadow-[0_0_32px_rgba(220,38,38,0.3)]"
+      : card.borderStyle === "double-heirloom"
+        ? "ring-2 ring-[#f3c96c]/80 outline outline-1 outline-offset-4 outline-[#f3c96c]/45"
+        : card.borderStyle === "minimal-hairline"
+          ? "ring-1 ring-white/25"
+          : "ring-2 ring-[#f3c96c]/75 shadow-[0_0_30px_rgba(243,201,108,0.22)]";
+
+  const innerFrameColor =
+    card.borderStyle === "luminous-cyan"
+      ? "border-[#ef4444]/45"
+      : card.borderStyle === "minimal-hairline"
+        ? "border-white/15"
+        : "border-[#f3c96c]/40";
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    swipeStartRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (swipeStartRef.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? swipeStartRef.current;
+    const delta = endX - swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (delta < -40) nextSlide();
+    if (delta > 40) prevSlide();
+  };
+
+  const isFullscreen = mode === "fullscreen";
+  const isModal = mode === "modal";
+
+  const content = (
+    <div
+      style={{ background: theme.bgGradient, color: theme.textColor }}
+      className={cn(
+        "relative flex flex-col overflow-hidden",
+        isFullscreen && "min-h-[100dvh] w-full",
+        isModal &&
+          "relative w-full max-w-5xl max-h-[92vh] rounded-3xl border border-white/15 shadow-[0_32px_90px_rgba(0,0,0,0.75)]",
+        mode === "embedded" &&
+          "w-full rounded-2xl border border-white/15 shadow-2xl",
+      )}
+    >
+      {/* Audio element */}
+      {musicTrack.url && (
+        <audio
+          ref={audioRef}
+          src={resolveMediaUrl(musicTrack.url)}
+          loop
+          preload="metadata"
+          playsInline
+        />
+      )}
+
+      {/* Ambient motion particles */}
+      <AmbientParticles
+        effect={card.ambientEffect}
+        density={isFullscreen ? "full" : "subtle"}
+      />
+
+      {/* Top Controls Header */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 border-b border-white/12 bg-black/20 px-4 py-2.5 backdrop-blur-md">
+        <div className="flex items-center gap-2">
+          <span
+            style={{
+              backgroundColor: theme.badgeBg,
+              color: theme.accentColor,
+            }}
+            className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em]"
+          >
+            {getOccasionLabel(card.occasion)}
+          </span>
+          <span className="hidden sm:inline text-[11px] opacity-80">
+            {getFormatLabel(card.cardFormat)}
+          </span>
+        </div>
+
+        {/* Mode Toggle + Music Controls */}
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex rounded-full border border-white/15 bg-black/25 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => {
+                setViewStyle("two-sided");
+                setIsFlipped(false);
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-colors",
+                viewStyle === "two-sided"
+                  ? "bg-white/20 text-white"
+                  : "text-white/70 hover:text-white",
+              )}
+            >
+              <FlipHorizontal2 className="h-3 w-3" />
+              <span>Two-Sided</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewStyle("slideshow")}
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-medium transition-colors",
+                viewStyle === "slideshow"
+                  ? "bg-white/20 text-white"
+                  : "text-white/70 hover:text-white",
+              )}
+            >
+              <Film className="h-3 w-3" />
+              <span>Slideshow</span>
+            </button>
+          </div>
+
+          {musicTrack.url && (
+            <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/25 px-2 py-1">
+              <button
+                type="button"
+                onClick={toggleAudio}
+                aria-label={isAudioPlaying ? "Pause music" : "Play music"}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-white hover:text-[#ffdd76]"
+              >
+                {isAudioPlaying ? (
+                  <Pause className="h-3 w-3 text-[#4ade80]" />
+                ) : (
+                  <Play className="h-3 w-3 text-[#ffdd76]" />
+                )}
+                <span className="hidden md:inline max-w-[115px] truncate">
+                  {musicTrack.title}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsMuted((m) => !m)}
+                aria-label={isMuted ? "Unmute music" : "Mute music"}
+                className="ml-1 text-white/75 hover:text-white"
+              >
+                {isMuted ? (
+                  <VolumeX className="h-3.5 w-3.5" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          )}
+
+          {isModal && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close card preview"
+              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/40 text-white hover:bg-white/15"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* iPhone-Friendly Tap-to-Play Audio Banner when mobile browser blocks autoplay */}
+      {needsAudioTapBanner && musicTrack.url && (
+        <div className="relative z-20 flex items-center justify-center px-4 pt-3">
+          <button
+            type="button"
+            onClick={toggleAudio}
+            className="inline-flex items-center gap-2 rounded-full border border-[#ffdd76]/60 bg-[#04120c]/90 px-4 py-2 text-xs font-semibold text-[#ffdd76] shadow-[0_0_24px_rgba(220,38,38,0.28)] backdrop-blur-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <Music className="h-3.5 w-3.5 animate-pulse text-[#4ade80]" />
+            <span>Tap to Play Music · {musicTrack.title}</span>
+          </button>
+        </div>
+      )}
+
+      {/* Main Card Experience Body */}
+      <div
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className={cn(
+          "relative z-10 flex flex-1 flex-col items-center justify-center",
+          isFullscreen ? "px-4 py-3 sm:px-8 sm:py-4" : "p-4 sm:p-6",
+        )}
+      >
+        {viewStyle === "slideshow" ? (
+          /* ================= FULL-SCREEN CINEMATIC SLIDESHOW ================= */
+          <div className="w-full max-w-4xl space-y-4">
+            {/* Progress segments */}
+            {slides.length > 1 && (
+              <div className="flex items-center gap-1.5 px-1">
+                {slides.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`Slide ${idx + 1}`}
+                    onClick={() => setSlideIndex(idx)}
+                    className="h-1 flex-1 overflow-hidden rounded-full bg-white/20"
+                  >
+                    <span
+                      className={cn(
+                        "block h-full rounded-full transition-all duration-300",
+                        idx === slideIndex
+                          ? "w-full bg-[#ffdd76]"
+                          : idx < slideIndex
+                            ? "w-full bg-[#ef4444]/85"
+                            : "w-0",
+                      )}
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div
+              className={cn(
+                "relative overflow-hidden rounded-2xl bg-black/40",
+                frameBorderClass,
+                isFullscreen
+                  ? "aspect-[4/5] sm:aspect-[16/10] max-h-[64vh] w-full"
+                  : "aspect-[4/3] w-full",
+              )}
+            >
+              {currentSlide.mediaType === "video" ? (
+                <video
+                  key={currentSlide.url}
+                  src={resolveMediaUrl(currentSlide.url)}
+                  autoPlay
+                  playsInline
+                  muted={isAudioPlaying}
+                  controls
+                  onEnded={nextSlide}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <img
+                  key={currentSlide.url}
+                  src={resolveMediaUrl(currentSlide.url)}
+                  alt={currentSlide.caption || card.title}
+                  className="animate-ken-burns h-full w-full object-cover"
+                />
+              )}
+
+              {/* Subtle Editorial Frame & Caption Overlay */}
+              <div
+                className={cn(
+                  "pointer-events-none absolute inset-3 rounded-xl border",
+                  innerFrameColor,
+                )}
+              />
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04120c]/92 via-[#04120c]/45 to-transparent p-5 sm:p-7 text-left">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#86efac]">
+                  For {card.recipientName}
+                </p>
+                <h1
+                  className={cn(
+                    "mt-1 text-2xl sm:text-4xl leading-tight text-white",
+                    titleFontClass,
+                  )}
+                >
+                  {card.title}
+                </h1>
+                {currentSlide.caption && (
+                  <p className="mt-1.5 text-xs sm:text-sm text-slate-200/90">
+                    {currentSlide.caption}
+                  </p>
+                )}
+              </div>
+
+              {/* Prev / Next Arrows */}
+              {slides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={prevSlide}
+                    aria-label="Previous slide"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ef4444]"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextSlide}
+                    aria-label="Next slide"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ef4444]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </>
+              )}
+            </div>
+
+            {/* Greeting Letter Card beneath slideshow */}
+            <div
+              style={{ backgroundColor: theme.surfaceBg }}
+              className="rounded-2xl border border-white/15 p-4 sm:p-5 backdrop-blur-md"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-current/10">
+                <span
+                  style={{ color: theme.accentColor }}
+                  className="text-xs font-semibold uppercase tracking-[0.14em]"
+                >
+                  Personal Message
+                </span>
+                <div className="flex items-center gap-2">
+                  {slides.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setIsPlayingSlideshow((p) => !p)}
+                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[11px] font-medium opacity-85 hover:opacity-100"
+                    >
+                      {isPlayingSlideshow ? (
+                        <>
+                          <Pause className="h-3 w-3" /> Pause
+                        </>
+                      ) : (
+                        <>
+                          <Play className="h-3 w-3" /> Auto-play
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <span className="font-mono-tech text-[11px] opacity-75">
+                    {slideIndex + 1}/{slides.length}
+                  </span>
+                </div>
+              </div>
+              <p className="mt-3 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                {card.message}
+              </p>
+              <p
+                style={{ color: theme.accentColor }}
+                className="mt-3 font-display italic text-lg font-semibold"
+              >
+                — {card.senderName}
+              </p>
+            </div>
+          </div>
+        ) : (
+          /* ================= TWO-SIDED KEEPSAKE / LUXURY FOIL CARD ================= */
+          <div className="w-full max-w-3xl flex flex-col items-center">
+            <div
+              style={
+                isFullscreen
+                  ? {
+                      width:
+                        "min(400px, 88vw, max(275px, calc((100dvh - 285px) * 0.75)))",
+                    }
+                  : undefined
+              }
+              className={cn(
+                "perspective-1400 w-full",
+                !isFullscreen && "max-w-[400px]",
+              )}
+            >
+              <div
+                style={{
+                  transform: isFlipped ? "rotateY(180deg)" : "rotateY(0deg)",
+                }}
+                className="preserve-3d relative aspect-[3/4] w-full transition-transform duration-700 ease-out"
+              >
+                {/* FRONT COVER */}
+                <div
+                  className={cn(
+                    "backface-hidden absolute inset-0 overflow-hidden rounded-[24px]",
+                    frameBorderClass,
+                  )}
+                >
+                  {currentSlide.mediaType === "video" ? (
+                    <video
+                      src={resolveMediaUrl(currentSlide.url)}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src={resolveMediaUrl(currentSlide.url)}
+                      alt={card.title}
+                      className="animate-ken-burns h-full w-full object-cover"
+                    />
+                  )}
+
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#04120c]/92 via-[#04120c]/22 to-[#04120c]/32" />
+                  <div
+                    className={cn(
+                      "pointer-events-none absolute inset-3.5 rounded-[18px] border",
+                      innerFrameColor,
+                    )}
+                  />
+
+                  <div className="absolute inset-x-6 top-6 flex items-center justify-between">
+                    <span className="rounded-full border border-[#f3c96c]/45 bg-[#04120c]/80 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#ffdd76] backdrop-blur-md">
+                      {getOccasionLabel(card.occasion)}
+                    </span>
+                    {slides.length > 1 && (
+                      <span className="rounded-full border border-[#ef4444]/40 bg-[#7f1d1d]/80 px-2.5 py-0.5 font-mono-tech text-[10px] text-[#fecaca] backdrop-blur-md">
+                        {slideIndex + 1} / {slides.length}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="absolute inset-x-6 bottom-6 text-left">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#86efac]">
+                      For {card.recipientName}
+                    </p>
+                    <h1
+                      className={cn(
+                        "mt-1 text-3xl sm:text-4xl leading-tight text-white",
+                        titleFontClass,
+                      )}
+                    >
+                      {card.title}
+                    </h1>
+                    {card.subtitle && (
+                      <p className="mt-1.5 text-xs sm:text-sm text-slate-200/90">
+                        {card.subtitle}
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setIsFlipped(true)}
+                      className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#f3c96c] to-[#ffdd76] px-4 py-2 text-xs font-bold text-[#04120c] shadow-lg transition-transform hover:scale-[1.02]"
+                    >
+                      <FlipHorizontal2 className="h-3.5 w-3.5" />
+                      Open Inside Message
+                    </button>
+                  </div>
+                </div>
+
+                {/* INSIDE / BACK KEEPSAKE LETTER */}
+                <div
+                  style={{
+                    transform: "rotateY(180deg)",
+                    backgroundColor: theme.surfaceBg,
+                    color: theme.textColor,
+                  }}
+                  className={cn(
+                    "backface-hidden absolute inset-0 flex flex-col justify-between overflow-y-auto rounded-[24px] p-6 sm:p-7",
+                    frameBorderClass,
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "pointer-events-none absolute inset-3 rounded-[18px] border",
+                      innerFrameColor,
+                    )}
+                  />
+
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        style={{ color: theme.accentColor }}
+                        className="text-[10px] font-bold uppercase tracking-[0.18em]"
+                      >
+                        {getOccasionLabel(card.occasion)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setIsFlipped(false)}
+                        className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-1 text-[11px] font-semibold opacity-85 hover:opacity-100"
+                      >
+                        <FlipHorizontal2 className="h-3 w-3" />
+                        Front Cover
+                      </button>
+                    </div>
+
+                    <h2
+                      className={cn(
+                        "mt-4 text-2xl sm:text-3xl leading-snug",
+                        titleFontClass,
+                      )}
+                    >
+                      {card.recipientName},
+                    </h2>
+
+                    <p
+                      style={{ color: theme.textColor }}
+                      className="mt-4 text-sm sm:text-[15px] leading-relaxed whitespace-pre-line opacity-95"
+                    >
+                      {card.message}
+                    </p>
+
+                    <p
+                      style={{ color: theme.accentColor }}
+                      className="mt-5 font-display italic text-xl font-semibold"
+                    >
+                      — {card.senderName}
+                    </p>
+                  </div>
+
+                  {/* Inside Keepsake Photo/Video Thumbnail Strip */}
+                  {slides.length > 0 && (
+                    <div className="relative z-10 mt-5 border-t border-current/15 pt-4">
+                      <div className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.15em] opacity-75">
+                        <span>Memory Gallery ({slides.length})</span>
+                        <button
+                          type="button"
+                          onClick={() => setViewStyle("slideshow")}
+                          className="underline hover:opacity-100"
+                        >
+                          Watch Slideshow →
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {slides.slice(0, 3).map((item, idx) => (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => {
+                              setSlideIndex(idx);
+                              setViewStyle("slideshow");
+                            }}
+                            className="relative aspect-square overflow-hidden rounded-lg border border-current/20"
+                          >
+                            {item.mediaType === "video" ? (
+                              <div className="flex h-full w-full items-center justify-center bg-black/60 text-white">
+                                <Play className="h-4 w-4 text-[#f87171]" />
+                              </div>
+                            ) : (
+                              <img
+                                src={resolveMediaUrl(item.url)}
+                                alt={item.caption || `Memory ${idx + 1}`}
+                                className="h-full w-full object-cover"
+                              />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Flip & Slide Controls beneath Two-Sided Card */}
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsFlipped((f) => !f)}
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/30 px-4 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:border-[#ffdd76]/60"
+              >
+                <FlipHorizontal2 className="h-3.5 w-3.5 text-[#ffdd76]" />
+                {isFlipped ? "View Front Cover" : "Flip to Inside Message"}
+              </button>
+
+              {slides.length > 1 && (
+                <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/25 px-2 py-1">
+                  <button
+                    type="button"
+                    onClick={prevSlide}
+                    aria-label="Previous photo"
+                    className="p-1 text-white/80 hover:text-[#ffdd76]"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="font-mono-tech text-[11px] text-white/90 px-1">
+                    {slideIndex + 1}/{slides.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={nextSlide}
+                    aria-label="Next photo"
+                    className="p-1 text-white/80 hover:text-[#ffdd76]"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {isModal && onCustomizeClick && (
+                <button
+                  type="button"
+                  onClick={onCustomizeClick}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#dc2626] to-[#b91c1c] px-4 py-1.5 text-xs font-bold text-white"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[#ffdd76]" />
+                  Load into Builder Studio
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MANDATORY VIRAL LOOP FOOTER BAR (Recipient -> Pre-Attributed Builder) */}
+      {(isFullscreen || isModal) && (
+        <div className="relative z-20 border-t border-white/15 bg-[#04120c]/94 px-4 py-3.5 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-5xl flex-col sm:flex-row items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-center sm:text-left">
+              <img
+                src={resolveMediaUrl(BRAND_ICON_URL)}
+                alt="Dreams AI Cards"
+                className="h-8 w-8 rounded-lg border border-[#f3c96c]/40 object-cover"
+              />
+              <div>
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-xs font-semibold text-white">
+                  <span>Delivered with Dreams AI Cards</span>
+                  {card.repCode && (
+                    <span className="rounded-full border border-[#4ade80]/40 bg-[#16a34a]/20 px-2 py-0.5 font-mono-tech text-[10px] text-[#86efac]">
+                      ◈ REP {card.repCode}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-emerald-100/75">
+                  {card.repProfile?.name ? (
+                    <>
+                      Shared via{" "}
+                      <span className="text-[#ffdd76] font-medium">
+                        {card.repProfile.name}
+                      </span>
+                      {card.repProfile.contactUrl && (
+                        <>
+                          {" · "}
+                          <a
+                            href={card.repProfile.contactUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-0.5 text-[#fca5a5] underline-offset-2 hover:underline"
+                          >
+                            Visit Partner Site
+                            <ExternalLink className="h-2.5 w-2.5" />
+                          </a>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    "Loved this card? Send a free AI photo, video & music card of your own in 60 seconds."
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {onViralBuildClick && (
+              <button
+                type="button"
+                onClick={onViralBuildClick}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#b91c1c] px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-[0_0_24px_rgba(220,38,38,0.42)] ring-1 ring-[#ffdd76]/45 transition-all hover:brightness-110 active:scale-[0.98]"
+              >
+                <Sparkles className="h-4 w-4 text-[#ffdd76]" />
+                <span>Send a Free Card</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+
+  if (isModal) {
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Live preview of ${card.title}`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget && onClose) onClose();
+        }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#04120c]/84 p-3 sm:p-6 backdrop-blur-md"
+      >
+        {content}
+      </div>
+    );
+  }
+
+  return content;
+}
