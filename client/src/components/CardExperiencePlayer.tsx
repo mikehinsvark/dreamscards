@@ -417,14 +417,15 @@ export function CardExperiencePlayer({
       </div>
 
       {/* iPhone-Friendly Tap-to-Play Audio Banner when mobile browser blocks autoplay */}
-      {needsAudioTapBanner && musicTrack.url && (
+      {(needsAudioTapBanner || (!isAudioPlaying && mode === "fullscreen")) &&
+        musicTrack.url && (
         <div className="relative z-20 flex items-center justify-center px-4 pt-3">
           <button
             type="button"
             onClick={toggleAudio}
-            className="inline-flex items-center gap-2 rounded-full border border-[#ffdd76]/60 bg-[#04120c]/90 px-4 py-2 text-xs font-semibold text-[#ffdd76] shadow-[0_0_24px_rgba(220,38,38,0.28)] backdrop-blur-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex items-center gap-2 rounded-full border border-[#ffdd76]/70 bg-gradient-to-r from-[#0a2417]/95 via-[#14532d]/90 to-[#0a2417]/95 px-5 py-2 text-xs sm:text-sm font-semibold text-[#ffdd76] shadow-[0_0_28px_rgba(243,201,108,0.28)] backdrop-blur-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
-            <Music className="h-3.5 w-3.5 animate-pulse text-[#4ade80]" />
+            <Music className="h-4 w-4 animate-pulse text-[#4ade80]" />
             <span>Tap to Play Music · {musicTrack.title}</span>
           </button>
         </div>
@@ -441,10 +442,58 @@ export function CardExperiencePlayer({
       >
         {viewStyle === "slideshow" ? (
           /* ================= FULL-SCREEN CINEMATIC SLIDESHOW ================= */
-          <div className="w-full max-w-4xl space-y-4">
+          <div className="w-full max-w-4xl space-y-3.5">
+            {/* Clean Editorial Title Header above the photo so faces are never covered */}
+            <div className="flex flex-wrap items-end justify-between gap-2 px-1 text-left">
+              <div className="min-w-0">
+                <p
+                  style={{ color: theme.accentColor }}
+                  className="text-[11px] font-semibold uppercase tracking-[0.18em]"
+                >
+                  For {card.recipientName}
+                </p>
+                <h1
+                  className={cn(
+                    "mt-0.5 text-2xl sm:text-3xl md:text-4xl leading-tight",
+                    titleFontClass,
+                  )}
+                >
+                  {card.title}
+                </h1>
+                {card.subtitle && (
+                  <p className="mt-0.5 text-xs sm:text-sm opacity-80">
+                    {card.subtitle}
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {slides.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPlayingSlideshow((p) => !p)}
+                    className="inline-flex items-center gap-1 rounded-full border border-current/20 bg-black/20 px-3 py-1 text-[11px] font-semibold opacity-90 hover:opacity-100 backdrop-blur-sm"
+                  >
+                    {isPlayingSlideshow ? (
+                      <>
+                        <Pause className="h-3 w-3" /> Pause
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3 w-3" /> Auto-play
+                      </>
+                    )}
+                  </button>
+                )}
+                <span className="rounded-full border border-current/15 bg-black/20 px-2.5 py-1 font-mono-tech text-[11px] opacity-85">
+                  {slideIndex + 1} / {slides.length}
+                </span>
+              </div>
+            </div>
+
             {/* Progress segments */}
             {slides.length > 1 && (
-              <div className="flex items-center gap-1.5 px-1">
+              <div className="flex items-center gap-1 px-1">
                 {slides.map((_, idx) => (
                   <button
                     key={idx}
@@ -468,12 +517,13 @@ export function CardExperiencePlayer({
               </div>
             )}
 
+            {/* Clean Uncropped Photo / Video Stage with Soft Ambient Blur Fill */}
             <div
               className={cn(
-                "relative overflow-hidden rounded-2xl bg-black/40",
+                "relative overflow-hidden rounded-2xl bg-[#04120c]/75",
                 frameBorderClass,
                 isFullscreen
-                  ? "aspect-[4/5] sm:aspect-[16/10] max-h-[64vh] w-full"
+                  ? "h-[54dvh] min-h-[340px] max-h-[620px] w-full"
                   : "aspect-[4/3] w-full",
               )}
             >
@@ -486,42 +536,44 @@ export function CardExperiencePlayer({
                   muted={isAudioPlaying}
                   controls
                   onEnded={nextSlide}
-                  className="h-full w-full object-cover"
+                  className="relative z-[1] h-full w-full object-contain"
                 />
               ) : (
-                <img
-                  key={currentSlide.url}
-                  src={resolveMediaUrl(currentSlide.url)}
-                  alt={currentSlide.caption || card.title}
-                  className="animate-ken-burns h-full w-full object-cover"
-                />
+                <>
+                  {/* Ambient blurred background keeps frame rich & edge-to-edge */}
+                  <img
+                    key={`bg-${currentSlide.url}`}
+                    src={resolveMediaUrl(currentSlide.url)}
+                    alt=""
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-45 blur-2xl brightness-75 transition-opacity duration-700"
+                  />
+                  {/* Full uncropped foreground photo — every face stays 100% visible */}
+                  <img
+                    key={currentSlide.url}
+                    src={resolveMediaUrl(currentSlide.url)}
+                    alt={currentSlide.caption || card.title}
+                    className="relative z-[1] h-full w-full object-contain p-2 sm:p-3 drop-shadow-[0_14px_38px_rgba(0,0,0,0.65)] transition-opacity duration-500"
+                  />
+                </>
               )}
 
-              {/* Subtle Editorial Frame & Caption Overlay */}
+              {/* Subtle Editorial Frame Border */}
               <div
                 className={cn(
-                  "pointer-events-none absolute inset-3 rounded-xl border",
+                  "pointer-events-none absolute inset-2.5 z-[2] rounded-xl border",
                   innerFrameColor,
                 )}
               />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04120c]/92 via-[#04120c]/45 to-transparent p-5 sm:p-7 text-left">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#86efac]">
-                  For {card.recipientName}
-                </p>
-                <h1
-                  className={cn(
-                    "mt-1 text-2xl sm:text-4xl leading-tight text-white",
-                    titleFontClass,
-                  )}
-                >
-                  {card.title}
-                </h1>
-                {currentSlide.caption && (
-                  <p className="mt-1.5 text-xs sm:text-sm text-slate-200/90">
+
+              {/* Only show a compact caption pill if this specific slide has a caption */}
+              {currentSlide.caption && (
+                <div className="pointer-events-none absolute inset-x-4 bottom-4 z-[3] flex justify-center">
+                  <p className="rounded-full border border-white/15 bg-[#04120c]/80 px-4 py-1 text-xs sm:text-sm font-medium text-white backdrop-blur-md">
                     {currentSlide.caption}
                   </p>
-                )}
-              </div>
+                </div>
+              )}
 
               {/* Prev / Next Arrows */}
               {slides.length > 1 && (
@@ -530,7 +582,7 @@ export function CardExperiencePlayer({
                     type="button"
                     onClick={prevSlide}
                     aria-label="Previous slide"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ef4444]"
+                    className="absolute left-3 top-1/2 z-[4] -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ffdd76]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -538,13 +590,45 @@ export function CardExperiencePlayer({
                     type="button"
                     onClick={nextSlide}
                     aria-label="Next slide"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ef4444]"
+                    className="absolute right-3 top-1/2 z-[4] -translate-y-1/2 flex h-9 w-9 items-center justify-center rounded-full border border-white/25 bg-[#04120c]/75 text-white backdrop-blur-md transition-colors hover:border-[#ffdd76]"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
                 </>
               )}
             </div>
+
+            {/* Compact Photo Filmstrip for effortless browsing across all photos */}
+            {slides.length > 1 && mode !== "embedded" && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-0.5">
+                {slides.map((item, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setSlideIndex(idx)}
+                    aria-label={`View photo ${idx + 1}`}
+                    className={cn(
+                      "relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-lg border transition-all",
+                      idx === slideIndex
+                        ? "border-[#ffdd76] ring-2 ring-[#ffdd76]/60 opacity-100 scale-[1.03]"
+                        : "border-white/20 opacity-55 hover:opacity-90",
+                    )}
+                  >
+                    {item.mediaType === "video" ? (
+                      <div className="flex h-full w-full items-center justify-center bg-black/70 text-white">
+                        <Play className="h-4 w-4 text-[#ffdd76]" />
+                      </div>
+                    ) : (
+                      <img
+                        src={resolveMediaUrl(item.url)}
+                        alt={item.caption || `Photo ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* Greeting Letter Card beneath slideshow */}
             <div
@@ -558,28 +642,9 @@ export function CardExperiencePlayer({
                 >
                   Personal Message
                 </span>
-                <div className="flex items-center gap-2">
-                  {slides.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setIsPlayingSlideshow((p) => !p)}
-                      className="inline-flex items-center gap-1 rounded-full border border-current/20 px-2.5 py-0.5 text-[11px] font-medium opacity-85 hover:opacity-100"
-                    >
-                      {isPlayingSlideshow ? (
-                        <>
-                          <Pause className="h-3 w-3" /> Pause
-                        </>
-                      ) : (
-                        <>
-                          <Play className="h-3 w-3" /> Auto-play
-                        </>
-                      )}
-                    </button>
-                  )}
-                  <span className="font-mono-tech text-[11px] opacity-75">
-                    {slideIndex + 1}/{slides.length}
-                  </span>
-                </div>
+                <span className="font-mono-tech text-[11px] opacity-75">
+                  {slides.length} {slides.length === 1 ? "memory" : "memories"}
+                </span>
               </div>
               <p className="mt-3 text-sm sm:text-base leading-relaxed whitespace-pre-line">
                 {renderRichMessage(card.message, theme.accentColor)}
