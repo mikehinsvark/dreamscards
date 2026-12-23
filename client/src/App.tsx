@@ -22,10 +22,25 @@ function ReplicatedRepRoute({ params }: { params: { repId: string } }) {
   return <Home routeRepCode={validRep} />;
 }
 
+function QueryCardRoute() {
+  const params =
+    typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search)
+      : null;
+  const slug = (params?.get("s") || params?.get("card") || "").trim();
+  const rep = normalizeRepCode(params?.get("rep"));
+  if (!slug) {
+    return <Home routeRepCode={rep} />;
+  }
+  return <CardViewer slug={slug} routeRepCode={rep} />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/">{() => <Home />}</Route>
+      <Route path="/card" component={QueryCardRoute} />
+      <Route path="/card/" component={QueryCardRoute} />
       <Route path="/reps" component={RepHub} />
       <Route path="/reps/" component={RepHub} />
       <Route path="/c/:slug">

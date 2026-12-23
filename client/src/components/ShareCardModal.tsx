@@ -12,7 +12,10 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { buildPublicSiteUrl } from "@/lib/runtimeUrls";
+import {
+  buildPublicSiteUrl,
+  toRichPreviewCardPath,
+} from "@/lib/runtimeUrls";
 
 interface ShareCardModalProps {
   open: boolean;
@@ -34,7 +37,8 @@ export function ShareCardModal({
   const [copied, setCopied] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
-  const fullUrl = buildPublicSiteUrl(sharePath);
+  const previewSafePath = toRichPreviewCardPath(sharePath);
+  const fullUrl = buildPublicSiteUrl(previewSafePath);
 
   useEffect(() => {
     if (!open) return;
@@ -245,7 +249,7 @@ export function ShareCardModal({
               </div>
 
               <a
-                href={sharePath}
+                href={previewSafePath}
                 target="_blank"
                 rel="noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#dc2626] via-[#ef4444] to-[#b91c1c] px-4 py-2.5 text-xs font-extrabold text-white shadow-lg ring-1 ring-[#ffdd76]/40 transition-all hover:brightness-110"

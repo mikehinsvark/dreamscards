@@ -83,3 +83,24 @@ export function buildPublicSiteUrl(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return `${CANONICAL_PUBLIC_ORIGIN}${normalizedPath}`;
 }
+
+/**
+ * Convert a card route (`/c/<slug>` or `/<REP>/c/<slug>`) into the static
+ * HTTP-200 `/card/?s=<slug>` link so texting apps (iMessage, SMS/RCS,
+ * WhatsApp, Facebook Messenger) always fetch a 200 OK response and display
+ * the rich Dreams AI Card pop-up preview image on GitHub Pages.
+ */
+export function toRichPreviewCardPath(path: string): string {
+  const clean = path.trim();
+  const repCardMatch = clean.match(/^\/([A-Za-z0-9_-]+)\/c\/([^/?#]+)\/?$/);
+  if (repCardMatch) {
+    const [, repCode, slug] = repCardMatch;
+    return `/card/?s=${encodeURIComponent(slug)}&rep=${encodeURIComponent(repCode.toUpperCase())}`;
+  }
+  const directCardMatch = clean.match(/^\/c\/([^/?#]+)\/?$/);
+  if (directCardMatch) {
+    const [, slug] = directCardMatch;
+    return `/card/?s=${encodeURIComponent(slug)}`;
+  }
+  return clean;
+}

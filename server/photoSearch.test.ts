@@ -156,4 +156,18 @@ describe("photoSearch helpers", () => {
       source: "wordpress",
     });
   });
+
+  it("converts card share routes into HTTP-200 /card/ links for rich SMS and iMessage previews", () => {
+    expect(toRichPreviewCardPath("/AA0233/c/christmas-2026-abc123")).toBe(
+      "/card/?s=christmas-2026-abc123&rep=AA0233",
+    );
+    expect(toRichPreviewCardPath("/aa0233/c/birthday-greg-carlston-gzicyh")).toBe(
+      "/card/?s=birthday-greg-carlston-gzicyh&rep=AA0233",
+    );
+    expect(toRichPreviewCardPath("/c/birthday-greg-carlston-gzicyh")).toBe(
+      "/card/?s=birthday-greg-carlston-gzicyh",
+    );
+    expect(toRichPreviewCardPath("/AA0233")).toBe("/AA0233");
+  });
 });
+import { toRichPreviewCardPath } from "../client/src/lib/runtimeUrls";
