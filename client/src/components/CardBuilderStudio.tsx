@@ -9,6 +9,7 @@ import {
   Lightbulb,
   Link2,
   Loader2,
+  Search,
   Sparkles,
   Trash2,
   Upload,
@@ -46,6 +47,8 @@ import {
   type PlayableCardData,
 } from "./CardExperiencePlayer";
 import { StudioMusicPicker } from "./StudioMusicPicker";
+import { StudioPhotoSearch } from "./StudioPhotoSearch";
+import type { StockPhotoResult } from "@/lib/photoSearch";
 import { ShareCardModal } from "./ShareCardModal";
 import { GlowCard } from "./GlowCard";
 import { cn } from "@/lib/utils";
@@ -236,6 +239,7 @@ export function CardBuilderStudio({
   const [draft, setDraft] = useState<StudioDraftState>(loadedDraft);
   const [uploadingCount, setUploadingCount] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [mediaTab, setMediaTab] = useState<"upload" | "search">("upload");
   const [helperTab, setHelperTab] = useState<"suggestions" | "dreams">(
     loadedDraft.activeDreamsTemplateId ? "dreams" : "suggestions",
   );
@@ -370,6 +374,82 @@ export function CardBuilderStudio({
       ...prev,
       media: prev.media.filter((m) => m.id !== id),
     }));
+  };
+
+  const maxVisualSlides = draft.customMusic ? 19 : 20;
+
+  const handleToggleStockPhoto = (photo: StockPhotoResult) => {
+    const existing = draft.media.find((m) => m.url === photo.fullUrl);
+    if (existing) {
+      setDraft((prev) => ({
+        ...prev,
+        media: prev.media.filter((m) => m.url !== photo.fullUrl),
+      }));
+      toast.success("Removed photo from your card.");
+      return;
+    }
+
+    if (draft.media.length >= maxVisualSlides) {
+      toast.error(
+        `Maximum of ${maxVisualSlides} photos & videos per card reached.`,
+      );
+      return;
+    }
+
+    const newSlide: StudioMediaSlide = {
+      id: `stock-${photo.id}-${Date.now()}`,
+      mediaType: "image",
+      storageKey: photo.storageKey,
+      url: photo.fullUrl,
+      mimeType: photo.mimeType,
+      caption: "",
+    };
+
+    setDraft((prev) => ({
+      ...prev,
+      media: [...prev.media, newSlide],
+    }));
+    toast.success("Added free photo to your card!");
+  };
+
+  const handleUseStockPhotoAsCover = (photo: StockPhotoResult) => {
+    setDraft((prev) => {
+      const existingIdx = prev.media.findIndex((m) => m.url === photo.fullUrl);
+      if (existingIdx === 0) return prev;
+
+      if (existingIdx > 0) {
+        const next = [...prev.media];
+        const [moved] = next.splice(existingIdx, 1);
+        next.unshift(moved);
+        return { ...prev, media: next };
+      }
+
+      const newCover: StudioMediaSlide = {
+        id: `stock-${photo.id}-${Date.now()}`,
+        mediaType: "image",
+        storageKey: photo.storageKey,
+        url: photo.fullUrl,
+        mimeType: photo.mimeType,
+        caption: "",
+      };
+
+      // If the card only has the untouched default stock template cover, swap it cleanly
+      const isUntouchedTemplateCover =
+        prev.media.length === 1 &&
+        (prev.media[0].id.startsWith("tpl-") ||
+          prev.media[0].id.startsWith("dreams-tpl-"));
+
+      if (isUntouchedTemplateCover) {
+        return { ...prev, media: [newCover] };
+      }
+
+      const limit = prev.customMusic ? 19 : 20;
+      return {
+        ...prev,
+        media: [newCover, ...prev.media].slice(0, limit),
+      };
+    });
+    toast.success("Updated your card's front cover photo!");
   };
 
   const handleOccasionChange = (nextOcc: OccasionId) => {
@@ -1017,7 +1097,7 @@ export function CardBuilderStudio({
                 isLight ? "border-[#14532d]/15" : "border-white/10",
               )}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#14532d] font-mono-tech text-[11px] font-bold text-[#ffdd76]">
                     2
@@ -1026,18 +1106,40 @@ export function CardBuilderStudio({
                     Photos &amp; Short Videos ({draft.media.length})
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#dc2626] to-[#b91c1c] px-3.5 py-1.5 text-xs font-bold text-white hover:brightness-110"
-                >
-                  {uploadingCount > 0 ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="h-3.5 w-3.5 text-[#ffdd76]" />
-                  )}
-                  {uploadingCount > 0 ? "Uploading..." : "Choose Local Files"}
-                </button>
+                <div className="inline-flex items-center gap-1 rounded-xl border border-current/10 bg-black/5 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setMediaTab("upload")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all",
+                      mediaTab === "upload"
+                        ? isLight
+                          ? "bg-[#14532d] text-white shadow-sm"
+                          : "bg-[#16a34a]/30 text-[#86efac]"
+                        : isLight
+                          ? "text-[#2b4236] hover:text-[#081f14]"
+                          : "text-emerald-100/70 hover:text-white",
+                    )}
+                  >
+                    <Upload className="h-3 w-3" />
+                    Upload Files
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMediaTab("search")}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-all",
+                      mediaTab === "search"
+                        ? "bg-gradient-to-r from-[#dc2626] to-[#b91c1c] text-white shadow-sm"
+                        : isLight
+                          ? "text-[#b91c1c] hover:bg-[#fff5f5]"
+                          : "text-[#ffdd76] hover:text-white",
+                    )}
+                  >
+                    <Search className="h-3 w-3" />
+                    Search Photos
+                  </button>
+                </div>
               </div>
 
               <input
@@ -1077,61 +1179,94 @@ export function CardBuilderStudio({
                   }
                 }}
                 className={cn(
-                  "rounded-2xl border-2 border-dashed p-4 transition-all",
+                  "rounded-2xl border p-4 transition-all",
                   isDragOver
-                    ? "border-[#ef4444] bg-[#dc2626]/15 ring-2 ring-[#ef4444]/30"
-                    : isLight
-                      ? "border-[#14532d]/28 bg-[#f2faf4]"
-                      : "border-[#4ade80]/30 bg-[#04120c]/70",
+                    ? "border-2 border-dashed border-[#ef4444] bg-[#dc2626]/15 ring-2 ring-[#ef4444]/30"
+                    : mediaTab === "upload"
+                      ? isLight
+                        ? "border-2 border-dashed border-[#14532d]/28 bg-[#f2faf4]"
+                        : "border-2 border-dashed border-[#4ade80]/30 bg-[#04120c]/70"
+                      : isLight
+                        ? "border-[#14532d]/18 bg-[#f4faf6]"
+                        : "border-white/12 bg-[#04120c]/72",
                 )}
               >
-                {/* Always-visible clickable Drag & Drop + Local File instructions */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className={cn(
-                    "flex w-full flex-col sm:flex-row items-center justify-center sm:justify-start gap-3 rounded-xl px-2 py-1.5 text-center sm:text-left transition-colors",
-                    isLight ? "hover:bg-[#14532d]/6" : "hover:bg-white/5",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
-                      isDragOver
-                        ? "border-[#ef4444] bg-[#dc2626] text-white"
-                        : isLight
-                          ? "border-[#b91c1c]/25 bg-white text-[#b91c1c]"
-                          : "border-[#ffdd76]/35 bg-[#0a2417] text-[#ffdd76]",
-                    )}
-                  >
-                    {uploadingCount > 0 ? (
-                      <Loader2 className="h-5 w-5 animate-spin" />
-                    ) : (
-                      <Upload className="h-5 w-5" />
-                    )}
-                  </span>
-                  <div className="min-w-0">
-                    <p
+                {mediaTab === "upload" ? (
+                  /* Always-visible clickable Drag & Drop + Local File instructions */
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
                       className={cn(
-                        "text-xs sm:text-[13px] font-bold leading-snug",
-                        isLight ? "text-[#081f14]" : "text-white",
+                        "flex flex-1 flex-col sm:flex-row items-center justify-center sm:justify-start gap-3 rounded-xl px-2 py-1.5 text-center sm:text-left transition-colors",
+                        isLight ? "hover:bg-[#14532d]/6" : "hover:bg-white/5",
                       )}
                     >
-                      {isDragOver
-                        ? "Drop your photos or short videos here to upload"
-                        : "Drag & drop photos or videos here, or click to browse local files"}
-                    </p>
-                    <p
-                      className={cn(
-                        "mt-0.5 text-[11px]",
-                        isLight ? "text-[#2b4236]" : "text-emerald-100/70",
-                      )}
+                      <span
+                        className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border",
+                          isDragOver
+                            ? "border-[#ef4444] bg-[#dc2626] text-white"
+                            : isLight
+                              ? "border-[#b91c1c]/25 bg-white text-[#b91c1c]"
+                              : "border-[#ffdd76]/35 bg-[#0a2417] text-[#ffdd76]",
+                        )}
+                      >
+                        {uploadingCount > 0 ? (
+                          <Loader2 className="h-5 w-5 animate-spin" />
+                        ) : (
+                          <Upload className="h-5 w-5" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p
+                          className={cn(
+                            "text-xs sm:text-[13px] font-bold leading-snug",
+                            isLight ? "text-[#081f14]" : "text-white",
+                          )}
+                        >
+                          {isDragOver
+                            ? "Drop your photos or short videos here to upload"
+                            : "Drag & drop photos or videos here, or click to browse local files"}
+                        </p>
+                        <p
+                          className={cn(
+                            "mt-0.5 text-[11px]",
+                            isLight ? "text-[#2b4236]" : "text-emerald-100/70",
+                          )}
+                        >
+                          Supports JPG, PNG, WebP, GIF (15 MB) &amp; MP4, MOV,
+                          WebM videos (30 MB) · Select multiple at once
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#dc2626] to-[#b91c1c] px-3.5 py-2 text-xs font-bold text-white hover:brightness-110"
                     >
-                      Supports JPG, PNG, WebP, GIF (15 MB) &amp; MP4, MOV, WebM
-                      videos (30 MB) · Select multiple at once
-                    </p>
+                      {uploadingCount > 0 ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="h-3.5 w-3.5 text-[#ffdd76]" />
+                      )}
+                      {uploadingCount > 0 ? "Uploading..." : "Choose Files"}
+                    </button>
                   </div>
-                </button>
+                ) : (
+                  <StudioPhotoSearch
+                    isLight={isLight}
+                    occasion={draft.occasion}
+                    selectedUrls={draft.media.map((m) => m.url)}
+                    coverUrl={draft.media[0]?.url ?? null}
+                    remainingSlots={Math.max(
+                      0,
+                      maxVisualSlides - draft.media.length,
+                    )}
+                    onTogglePhoto={handleToggleStockPhoto}
+                    onUseAsCover={handleUseStockPhotoAsCover}
+                  />
+                )}
 
                 {draft.media.length > 0 && (
                   <div
@@ -1146,8 +1281,8 @@ export function CardBuilderStudio({
                         isLight ? "text-[#14532d]/80" : "text-emerald-100/65",
                       )}
                     >
-                      On your card ({draft.media.length}/20) · Use ↑↓ to reorder
-                      or trash to remove
+                      On your card ({draft.media.length}/{maxVisualSlides}) ·
+                      Slide #1 is the cover · Use ↑↓ to reorder
                     </p>
                     <div className="flex flex-wrap items-center gap-2.5">
                       {draft.media.map((slide, idx) => (
@@ -1207,7 +1342,7 @@ export function CardBuilderStudio({
                         </div>
                       ))}
 
-                      {draft.media.length < 20 && (
+                      {draft.media.length < maxVisualSlides && (
                         <button
                           type="button"
                           onClick={() => fileInputRef.current?.click()}

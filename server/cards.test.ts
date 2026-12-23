@@ -394,6 +394,14 @@ describe("Dreams AI Cards — Full-Stack Database & Attribution Flow", () => {
           caption: "Cheers!",
           sortOrder: 0,
         },
+        {
+          mediaType: "image",
+          storageKey: "stock-photo:wp:9166",
+          url: "https://pd.w.org/2026/12/9166b2a99969add55.85431401-1230x1536.jpg",
+          mimeType: "image/jpeg",
+          caption: null,
+          sortOrder: 1,
+        },
         encodedSong,
       ],
     });
@@ -404,8 +412,11 @@ describe("Dreams AI Cards — Full-Stack Database & Attribution Flow", () => {
     });
 
     const { visualMedia, customMusic } = splitCardMediaAndCustomMusic(loaded.media);
-    expect(visualMedia).toHaveLength(1);
+    expect(visualMedia).toHaveLength(2);
     expect(visualMedia[0]?.caption).toBe("Cheers!");
+    expect(visualMedia[1]?.url).toBe(
+      "https://pd.w.org/2026/12/9166b2a99969add55.85431401-1230x1536.jpg",
+    );
     expect(customMusic).not.toBeNull();
     expect(customMusic?.title).toBe("My Way");
     expect(customMusic?.artist).toBe("Frank Sinatra");

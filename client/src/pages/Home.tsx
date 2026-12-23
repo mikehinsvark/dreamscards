@@ -405,7 +405,7 @@ export default function Home({ routeRepCode }: HomeProps) {
                     {
                       icon: Video,
                       value: "Photos + Video",
-                      label: "Cloud multi-slide reels",
+                      label: "Upload + photo search",
                       color: isLight ? "text-[#b91c1c]" : "text-[#f87171]",
                     },
                     {
