@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { toast } from "sonner";
 import type { OccasionId } from "@shared/catalog";
 import {
   defaultPhotoQueryForOccasion,
@@ -15,6 +16,14 @@ import {
   searchFreePhotos,
   type StockPhotoResult,
 } from "@/lib/photoSearch";
+import {
+  type IdeaChipItem,
+  loadCustomChips,
+  MAX_CUSTOM_CHIPS,
+  mergeWithCustomChip,
+  PHOTO_CUSTOM_CHIPS_KEY,
+  saveCustomChips,
+} from "@/lib/customIdeaChips";
 import { cn } from "@/lib/utils";
 
 interface StudioPhotoSearchProps {
@@ -48,9 +57,15 @@ export function StudioPhotoSearch({
   const [hasSearched, setHasSearched] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [fallbackNote, setFallbackNote] = useState<string | null>(null);
+  const [customChips, setCustomChips] = useState<IdeaChipItem[]>(() =>
+    loadCustomChips(PHOTO_CUSTOM_CHIPS_KEY),
+  );
+  const [isAddingChip, setIsAddingChip] = useState(false);
+  const [newChipText, setNewChipText] = useState("");
 
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const newChipInputRef = useRef<HTMLInputElement | null>(null);
   const hasInitializedRef = useRef(false);
 
   const runSearch = useCallback(async (term: string, nextPage = 1) => {
@@ -165,6 +180,49 @@ export function StudioPhotoSearch({
     void runSearch(chipQuery, 1);
   };
 
+  const allChips: IdeaChipItem[] = [...PHOTO_SEARCH_IDEA_CHIPS, ...customChips];
+
+  const handleOpenAddChip = () => {
+    const cleanQuery = query.trim();
+    const alreadyInBar = allChips.some(
+      (c) => c.query.toLowerCase() === cleanQuery.toLowerCase(),
+    );
+    setNewChipText(cleanQuery && !alreadyInBar ? cleanQuery : "");
+    setIsAddingChip(true);
+    window.setTimeout(() => newChipInputRef.current?.focus(), 30);
+  };
+
+  const handleSaveCustomChip = () => {
+    const res = mergeWithCustomChip(
+      customChips,
+      PHOTO_SEARCH_IDEA_CHIPS,
+      newChipText,
+    );
+    if (!res.added) {
+      if (res.reason === "duplicate") {
+        toast.info("That shortcut chip is already in your bar.");
+      } else if (res.reason === "limit") {
+        toast.error(`You can pin up to ${MAX_CUSTOM_CHIPS} custom photo chips.`);
+      } else {
+        toast.error("Type at least 2 characters for your shortcut chip.");
+      }
+      return;
+    }
+    setCustomChips(res.chips);
+    saveCustomChips(PHOTO_CUSTOM_CHIPS_KEY, res.chips);
+    setIsAddingChip(false);
+    setNewChipText("");
+    setQuery(res.added.query);
+    void runSearch(res.added.query, 1);
+    toast.success(`Pinned "${res.added.label}" to your photo idea chips!`);
+  };
+
+  const handleRemoveCustomChip = (chipQuery: string) => {
+    const next = customChips.filter((c) => c.query !== chipQuery);
+    setCustomChips(next);
+    saveCustomChips(PHOTO_CUSTOM_CHIPS_KEY, next);
+  };
+
   const selectedSet = new Set(selectedUrls);
 
   return (
@@ -240,30 +298,124 @@ export function StudioPhotoSearch({
       </div>
 
       {/* 10 One-Tap Quick Photo Idea Chips */}
-      <div className="flex flex-wrap gap-1.5">
-        {PHOTO_SEARCH_IDEA_CHIPS.map((chip) => {
-          const isActiveChip =
-            query.trim().toLowerCase() === chip.query.toLowerCase();
-          return (
+      {/* One-Tap Photo Idea Chips + Custom "+ Add Chip" Personalization */}
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {allChips.map((chip) => {
+            const isActiveChip =
+              query.trim().toLowerCase() === chip.query.toLowerCase();
+            return (
+              <div
+                key={`${chip.isCustom ? "custom" : "std"}-${chip.label}`}
+                className={cn(
+                  "inline-flex items-center rounded-full border transition-all",
+                  isActiveChip
+                    ? isLight
+                      ? "border-[#b91c1c] bg-[#b91c1c] text-white"
+                      : "border-[#ffdd76] bg-[#ffdd76]/20 text-[#ffdd76]"
+                    : chip.isCustom
+                      ? isLight
+                        ? "border-[#15803d]/35 bg-[#e8f5ec] text-[#14532d] hover:border-[#b91c1c]"
+                        : "border-[#4ade80]/40 bg-[#16a34a]/20 text-[#86efac] hover:border-[#ffdd76]"
+                      : isLight
+                        ? "border-[#14532d]/20 bg-white text-[#14532d] hover:border-[#b91c1c] hover:text-[#b91c1c]"
+                        : "border-white/15 bg-[#0a2417] text-emerald-50/90 hover:border-[#ffdd76]/60 hover:text-[#ffdd76]",
+                )}
+              >
+                <button
+                  type="button"
+                  onClick={() => handleChipClick(chip.query)}
+                  className={cn(
+                    "py-0.5 text-[10.5px] font-semibold active:scale-[0.98]",
+                    chip.isCustom ? "pl-2.5 pr-1" : "px-2.5",
+                  )}
+                >
+                  {chip.label}
+                </button>
+                {chip.isCustom && (
+                  <button
+                    type="button"
+                    aria-label={`Remove custom chip ${chip.label}`}
+                    onClick={() => handleRemoveCustomChip(chip.query)}
+                    className="mr-1 rounded-full p-0.5 opacity-75 hover:bg-black/15 hover:opacity-100"
+                  >
+                    <X className="h-2.5 w-2.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+
+          {!isAddingChip && customChips.length < MAX_CUSTOM_CHIPS && (
             <button
-              key={chip.label}
               type="button"
-              onClick={() => handleChipClick(chip.query)}
+              onClick={handleOpenAddChip}
               className={cn(
-                "rounded-full border px-2.5 py-0.5 text-[10.5px] font-semibold transition-all active:scale-[0.98]",
-                isActiveChip
-                  ? isLight
-                    ? "border-[#b91c1c] bg-[#b91c1c] text-white"
-                    : "border-[#ffdd76] bg-[#ffdd76]/20 text-[#ffdd76]"
-                  : isLight
-                    ? "border-[#14532d]/20 bg-white text-[#14532d] hover:border-[#b91c1c] hover:text-[#b91c1c]"
-                    : "border-white/15 bg-[#0a2417] text-emerald-50/90 hover:border-[#ffdd76]/60 hover:text-[#ffdd76]",
+                "inline-flex items-center gap-1 rounded-full border border-dashed px-2.5 py-0.5 text-[10.5px] font-bold transition-all",
+                isLight
+                  ? "border-[#b91c1c]/45 bg-[#fff5f5] text-[#b91c1c] hover:border-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
+                  : "border-[#ffdd76]/45 bg-[#ffdd76]/10 text-[#ffdd76] hover:border-[#ffdd76] hover:bg-[#ffdd76]/20",
               )}
             >
-              {chip.label}
+              <Plus className="h-2.5 w-2.5" />
+              <span>Add Chip</span>
             </button>
-          );
-        })}
+          )}
+        </div>
+
+        {isAddingChip && (
+          <div
+            className={cn(
+              "flex items-center gap-1.5 rounded-xl border p-1.5",
+              isLight
+                ? "border-[#14532d]/20 bg-white"
+                : "border-white/15 bg-[#0a2417]",
+            )}
+          >
+            <input
+              ref={newChipInputRef}
+              type="text"
+              value={newChipText}
+              maxLength={32}
+              onChange={(e) => setNewChipText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  handleSaveCustomChip();
+                } else if (e.key === "Escape") {
+                  setIsAddingChip(false);
+                  setNewChipText("");
+                }
+              }}
+              placeholder="Name your photo shortcut (e.g. Hawaii, Coffee, Sailing)..."
+              aria-label="Custom photo idea chip name"
+              className={cn(
+                "flex-1 bg-transparent px-2 py-1 text-[11.5px] outline-none",
+                isLight
+                  ? "text-[#081f14] placeholder:text-[#2b4236]/50"
+                  : "text-white placeholder:text-emerald-100/45",
+              )}
+            />
+            <button
+              type="button"
+              onClick={handleSaveCustomChip}
+              className="rounded-lg bg-[#14532d] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#166534]"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              aria-label="Cancel custom chip"
+              onClick={() => {
+                setIsAddingChip(false);
+                setNewChipText("");
+              }}
+              className="rounded-lg p-1 opacity-65 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Results Header Hint */}

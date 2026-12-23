@@ -6,6 +6,12 @@ import {
   parseWordPressPhotos,
   PHOTO_SEARCH_IDEA_CHIPS,
 } from "../client/src/lib/photoSearch";
+import {
+  MAX_CUSTOM_CHIPS,
+  mergeWithCustomChip,
+  normalizeCustomChip,
+} from "../client/src/lib/customIdeaChips";
+import { MUSIC_SEARCH_MOOD_CHIPS } from "../shared/customMusic";
 
 describe("photoSearch helpers", () => {
   it("strips HTML tags and decodes entities cleanly in captions", () => {
@@ -30,13 +36,65 @@ describe("photoSearch helpers", () => {
   });
 
   it("maps every occasion to a crisp starter query and includes 10 idea chips", () => {
-    expect(PHOTO_SEARCH_IDEA_CHIPS.length).toBe(10);
+    expect(PHOTO_SEARCH_IDEA_CHIPS.length).toBe(15);
+    expect(PHOTO_SEARCH_IDEA_CHIPS.some((c) => c.label === "Golf")).toBe(true);
+    expect(
+      PHOTO_SEARCH_IDEA_CHIPS.some((c) => c.label === "Tropical Resort"),
+    ).toBe(true);
+    expect(
+      PHOTO_SEARCH_IDEA_CHIPS.some((c) => c.label === "Luxury Travel"),
+    ).toBe(true);
+    expect(MUSIC_SEARCH_MOOD_CHIPS.length).toBe(13);
     expect(defaultPhotoQueryForOccasion("christmas-2026")).toBe(
       "christmas tree",
     );
     expect(defaultPhotoQueryForOccasion("birthday")).toBe("birthday cake");
     expect(defaultPhotoQueryForOccasion("new-years-2027")).toBe("fireworks");
     expect(defaultPhotoQueryForOccasion("anniversary")).toBe("red roses");
+  });
+
+  it("normalizes, deduplicates, and caps custom user-pinned idea chips cleanly", () => {
+    expect(normalizeCustomChip("  hawaii sunset  ")).toEqual({
+      label: "Hawaii Sunset",
+      query: "hawaii sunset",
+      isCustom: true,
+    });
+    expect(normalizeCustomChip("a")).toBeNull();
+
+    const first = mergeWithCustomChip([], PHOTO_SEARCH_IDEA_CHIPS, "pickleball");
+    expect(first.added?.label).toBe("Pickleball");
+    expect(first.chips).toHaveLength(1);
+
+    // Duplicate against built-in or custom is rejected cleanly
+    const dupBuiltIn = mergeWithCustomChip(
+      first.chips,
+      PHOTO_SEARCH_IDEA_CHIPS,
+      "golf",
+    );
+    expect(dupBuiltIn.added).toBeNull();
+    expect(dupBuiltIn.reason).toBe("duplicate");
+
+    const dupCustom = mergeWithCustomChip(
+      first.chips,
+      PHOTO_SEARCH_IDEA_CHIPS,
+      "Pickleball",
+    );
+    expect(dupCustom.added).toBeNull();
+    expect(dupCustom.reason).toBe("duplicate");
+
+    // Respects max custom chip limit
+    const fullList = Array.from({ length: MAX_CUSTOM_CHIPS }, (_, i) => ({
+      label: `Custom ${i + 1}`,
+      query: `custom ${i + 1}`,
+      isCustom: true,
+    }));
+    const capped = mergeWithCustomChip(
+      fullList,
+      PHOTO_SEARCH_IDEA_CHIPS,
+      "extra chip",
+    );
+    expect(capped.added).toBeNull();
+    expect(capped.reason).toBe("limit");
   });
 
   it("parses WordPress Photo Directory posts preferring high-res 1536x1536 or large sizes", () => {

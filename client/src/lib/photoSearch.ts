@@ -40,10 +40,15 @@ export const PHOTO_SEARCH_IDEA_CHIPS: PhotoIdeaChip[] = [
   { label: "Winter Snow", query: "snow winter" },
   { label: "Fireworks", query: "fireworks" },
   { label: "Birthday Cake", query: "birthday cake" },
-  { label: "Balloons", query: "balloons" },
   { label: "Red Roses", query: "red roses" },
   { label: "Flowers", query: "flowers" },
   { label: "Beach Sunset", query: "beach sunset" },
+  { label: "Tropical Resort", query: "tropical palm" },
+  { label: "Golf", query: "golf" },
+  { label: "Luxury Travel", query: "yacht" },
+  { label: "Family Moments", query: "family" },
+  { label: "Classic Cars", query: "vintage car" },
+  { label: "Faith & Gratitude", query: "sunlight sky" },
   { label: "Mountains", query: "mountains" },
   { label: "Puppies", query: "puppy" },
 ];
@@ -301,10 +306,16 @@ async function fetchWordPressPhotos(
     _fields: "id,slug,title,content,_links,_embedded",
   });
 
-  const resp = await fetch(
-    `https://wordpress.org/photos/wp-json/wp/v2/photos?${params.toString()}`,
-    { signal },
-  );
+  const endpoint = `https://wordpress.org/photos/wp-json/wp/v2/photos?${params.toString()}`;
+  let resp = await fetch(endpoint, { signal });
+
+  // Graceful single retry if rapid chip tapping briefly triggers a burst 429
+  if (resp.status === 429 && !signal?.aborted) {
+    await new Promise((resolve) => setTimeout(resolve, 900));
+    if (!signal?.aborted) {
+      resp = await fetch(endpoint, { signal });
+    }
+  }
 
   // WordPress returns 400 when page exceeds X-WP-TotalPages
   if (resp.status === 400) {
