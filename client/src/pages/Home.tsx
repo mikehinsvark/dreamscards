@@ -410,8 +410,8 @@ export default function Home({ routeRepCode }: HomeProps) {
                     },
                     {
                       icon: Music,
-                      value: "5 Original Songs",
-                      label: "iPhone-ready audio",
+                      value: "Unlimited Music",
+                      label: "Originals + song search",
                       color: isLight ? "text-[#15803d]" : "text-[#4ade80]",
                     },
                     {

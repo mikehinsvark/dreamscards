@@ -18,22 +18,27 @@ import {
   type BorderStyleId,
   BRAND_ICON_URL,
   type CardFormatId,
+  type CustomMusicTrack,
   type FontStyleId,
   getFormatLabel,
   getMusicTrackById,
   getOccasionLabel,
   getThemeById,
+  isCustomMusicMediaItem,
   type MusicTrackId,
   type ThemeId,
 } from "@shared/catalog";
 import { AmbientParticles } from "./AmbientParticles";
 import { cn } from "@/lib/utils";
 import { resolveMediaUrl } from "@/lib/runtimeUrls";
+import { refreshCustomMusicTrackUrl } from "@/lib/musicSearch";
 import type { Rep } from "../../../drizzle/schema";
 
 export interface PlayableMediaItem {
   id?: string | number;
   mediaType: "image" | "video";
+  storageKey?: string | null;
+  mimeType?: string | null;
   url: string;
   caption?: string | null;
 }
@@ -81,6 +86,7 @@ export interface PlayableCardData {
   borderStyle: BorderStyleId;
   ambientEffect: AmbientEffectId;
   musicTrackId: MusicTrackId;
+  customMusic?: CustomMusicTrack | null;
   media: PlayableMediaItem[];
   repCode?: string | null;
   repProfile?: Rep | null;
@@ -104,24 +110,51 @@ export function CardExperiencePlayer({
   autoStartAudio = false,
 }: CardExperiencePlayerProps) {
   const theme = useMemo(() => getThemeById(card.themeId), [card.themeId]);
-  const musicTrack = useMemo(
-    () => getMusicTrackById(card.musicTrackId),
-    [card.musicTrackId],
-  );
+  const [audioSrcOverride, setAudioSrcOverride] = useState<string | null>(null);
+  const refreshedTrackIdRef = useRef<string | null>(null);
 
-  const slides = useMemo<PlayableMediaItem[]>(
-    () =>
-      card.media.length > 0
-        ? card.media
+  const musicTrack = useMemo(() => {
+    if (card.customMusic?.url) {
+      return {
+        title: card.customMusic.title,
+        artist: card.customMusic.artist || null,
+        url: card.customMusic.url,
+        artworkUrl: card.customMusic.artworkUrl ?? null,
+        externalTrackId: card.customMusic.externalTrackId ?? null,
+      };
+    }
+    const builtIn = getMusicTrackById(card.musicTrackId);
+    return {
+      title: builtIn.title,
+      artist: null as string | null,
+      url: builtIn.url,
+      artworkUrl: null as string | null,
+      externalTrackId: null as string | null,
+    };
+  }, [card.customMusic, card.musicTrackId]);
+
+  const activeAudioUrl = audioSrcOverride ?? musicTrack.url;
+  const musicDisplayLabel = musicTrack.artist
+    ? `${musicTrack.title} — ${musicTrack.artist}`
+    : musicTrack.title;
+
+  useEffect(() => {
+    setAudioSrcOverride(null);
+    refreshedTrackIdRef.current = null;
+  }, [musicTrack.url]);
+
+  const slides = useMemo<PlayableMediaItem[]>(() => {
+    const visualOnly = card.media.filter((item) => !isCustomMusicMediaItem(item));
+    return visualOnly.length > 0
+      ? visualOnly
         : [
             {
               mediaType: "image",
               url: "/manus-storage/public/async-images/DDk2GKb0K8pv2RRMFHgjoY/image-1.webp",
               caption: card.subtitle || card.title,
             },
-          ],
-    [card.media, card.subtitle, card.title],
-  );
+          ];
+  }, [card.media, card.subtitle, card.title]);
 
   const [viewStyle, setViewStyle] = useState<"slideshow" | "two-sided">(
     card.cardFormat === "cinematic-slideshow" ? "slideshow" : "two-sided",
@@ -188,7 +221,7 @@ export function CardExperiencePlayer({
     if (!audio) return;
 
     audio.volume = isMuted ? 0 : volume;
-    if (!musicTrack.url) {
+    if (!activeAudioUrl) {
       audio.pause();
       setIsAudioPlaying(false);
       setNeedsAudioTapBanner(false);
@@ -209,7 +242,7 @@ export function CardExperiencePlayer({
     } else if (mode === "embedded") {
       setNeedsAudioTapBanner(false);
     }
-  }, [musicTrack.url, autoStartAudio, mode]);
+  }, [activeAudioUrl, autoStartAudio, mode]);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -219,7 +252,7 @@ export function CardExperiencePlayer({
 
   const toggleAudio = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio || !musicTrack.url) return;
+    if (!audio || !activeAudioUrl) return;
     if (audio.paused) {
       audio
         .play()
@@ -234,7 +267,18 @@ export function CardExperiencePlayer({
       audio.pause();
       setIsAudioPlaying(false);
     }
-  }, [musicTrack.url]);
+  }, [activeAudioUrl]);
+
+  const handleAudioError = useCallback(() => {
+    const extId = musicTrack.externalTrackId;
+    if (!extId || refreshedTrackIdRef.current === extId) return;
+    refreshedTrackIdRef.current = extId;
+    void refreshCustomMusicTrackUrl(extId).then((freshUrl) => {
+      if (freshUrl && freshUrl !== activeAudioUrl) {
+        setAudioSrcOverride(freshUrl);
+      }
+    });
+  }, [musicTrack.externalTrackId, activeAudioUrl]);
 
   // Keyboard shortcuts for fullscreen & modal playback
   useEffect(() => {
@@ -304,13 +348,14 @@ export function CardExperiencePlayer({
       )}
     >
       {/* Audio element */}
-      {musicTrack.url && (
+      {activeAudioUrl && (
         <audio
           ref={audioRef}
-          src={resolveMediaUrl(musicTrack.url)}
+          src={resolveMediaUrl(activeAudioUrl)}
           loop
           preload="metadata"
           playsInline
+          onError={handleAudioError}
         />
       )}
 
@@ -371,21 +416,28 @@ export function CardExperiencePlayer({
             </button>
           </div>
 
-          {musicTrack.url && (
+          {activeAudioUrl && (
             <div className="flex items-center gap-1 rounded-full border border-white/15 bg-black/25 px-2 py-1">
               <button
                 type="button"
                 onClick={toggleAudio}
                 aria-label={isAudioPlaying ? "Pause music" : "Play music"}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-white hover:text-[#ffdd76]"
+                className="inline-flex items-center gap-1.5 text-[11px] font-medium text-white hover:text-[#ffdd76]"
               >
+                {musicTrack.artworkUrl && (
+                  <img
+                    src={musicTrack.artworkUrl}
+                    alt=""
+                    className="h-4 w-4 rounded-full object-cover border border-white/25"
+                  />
+                )}
                 {isAudioPlaying ? (
                   <Pause className="h-3 w-3 text-[#4ade80]" />
                 ) : (
                   <Play className="h-3 w-3 text-[#ffdd76]" />
                 )}
-                <span className="hidden md:inline max-w-[115px] truncate">
-                  {musicTrack.title}
+                <span className="hidden md:inline max-w-[175px] truncate">
+                  {musicDisplayLabel}
                 </span>
               </button>
               <button
@@ -418,15 +470,25 @@ export function CardExperiencePlayer({
 
       {/* iPhone-Friendly Tap-to-Play Audio Banner when mobile browser blocks autoplay */}
       {(needsAudioTapBanner || (!isAudioPlaying && mode === "fullscreen")) &&
-        musicTrack.url && (
+        activeAudioUrl && (
         <div className="relative z-20 flex items-center justify-center px-4 pt-3">
           <button
             type="button"
             onClick={toggleAudio}
-            className="inline-flex items-center gap-2 rounded-full border border-[#ffdd76]/70 bg-gradient-to-r from-[#0a2417]/95 via-[#14532d]/90 to-[#0a2417]/95 px-5 py-2 text-xs sm:text-sm font-semibold text-[#ffdd76] shadow-[0_0_28px_rgba(243,201,108,0.28)] backdrop-blur-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
+            className="inline-flex max-w-full items-center gap-2 rounded-full border border-[#ffdd76]/70 bg-gradient-to-r from-[#0a2417]/95 via-[#14532d]/90 to-[#0a2417]/95 px-5 py-2 text-xs sm:text-sm font-semibold text-[#ffdd76] shadow-[0_0_28px_rgba(243,201,108,0.28)] backdrop-blur-xl transition-transform hover:scale-[1.02] active:scale-[0.98]"
           >
-            <Music className="h-4 w-4 animate-pulse text-[#4ade80]" />
-            <span>Tap to Play Music · {musicTrack.title}</span>
+            {musicTrack.artworkUrl ? (
+              <img
+                src={musicTrack.artworkUrl}
+                alt=""
+                className="h-5 w-5 shrink-0 rounded-full object-cover border border-[#ffdd76]/50"
+              />
+            ) : (
+              <Music className="h-4 w-4 shrink-0 animate-pulse text-[#4ade80]" />
+            )}
+            <span className="truncate">
+              Tap to Play Music · {musicDisplayLabel}
+            </span>
           </button>
         </div>
       )}

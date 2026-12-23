@@ -8,6 +8,7 @@ import {
   type CardFormatId,
   type FontStyleId,
   type MusicTrackId,
+  splitCardMediaAndCustomMusic,
   type ThemeId,
 } from "@shared/catalog";
 import { trpc } from "@/lib/trpc";
@@ -42,6 +43,9 @@ export default function CardViewer({ slug, routeRepCode }: CardViewerProps) {
   const playableCard = useMemo<PlayableCardData | null>(() => {
     const data = cardQuery.data;
     if (!data) return null;
+    const { visualMedia, customMusic } = splitCardMediaAndCustomMusic(
+      data.media,
+    );
     return {
       slug: data.card.slug,
       occasion: data.card.occasion,
@@ -56,7 +60,8 @@ export default function CardViewer({ slug, routeRepCode }: CardViewerProps) {
       borderStyle: data.card.borderStyle as BorderStyleId,
       ambientEffect: data.card.ambientEffect as AmbientEffectId,
       musicTrackId: data.card.musicTrackId as MusicTrackId,
-      media: data.media.map((m) => ({
+      customMusic,
+      media: visualMedia.map((m) => ({
         id: m.id,
         mediaType: m.mediaType,
         url: m.url,

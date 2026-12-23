@@ -9,9 +9,6 @@ import {
   Lightbulb,
   Link2,
   Loader2,
-  Music,
-  Pause,
-  Play,
   Sparkles,
   Trash2,
   Upload,
@@ -25,10 +22,11 @@ import {
   CARD_TEMPLATES,
   type CardFormatId,
   type CardTemplate,
+  type CustomMusicTrack,
   DREAMS_SHARE_TEMPLATES,
   type DreamsShareTemplate,
+  encodeCustomMusicAttachment,
   type FontStyleId,
-  MUSIC_TRACKS,
   type MusicTrackId,
   OCCASION_OPTIONS,
   OCCASION_WRITING_SUGGESTIONS,
@@ -47,6 +45,7 @@ import {
   CardExperiencePlayer,
   type PlayableCardData,
 } from "./CardExperiencePlayer";
+import { StudioMusicPicker } from "./StudioMusicPicker";
 import { ShareCardModal } from "./ShareCardModal";
 import { GlowCard } from "./GlowCard";
 import { cn } from "@/lib/utils";
@@ -77,6 +76,7 @@ export interface StudioDraftState {
   borderStyle: BorderStyleId;
   ambientEffect: AmbientEffectId;
   musicTrackId: MusicTrackId;
+  customMusic?: CustomMusicTrack | null;
   media: StudioMediaSlide[];
   activeDreamsTemplateId?: string | null;
 }
@@ -152,6 +152,7 @@ export function templateToStudioDraft(
     borderStyle: template.defaultBorderStyle,
     ambientEffect: template.defaultAmbientEffect,
     musicTrackId: template.defaultMusicTrackId,
+    customMusic: null,
     media: [
       {
         id: `tpl-${template.id}`,
@@ -186,6 +187,7 @@ export function dreamsTemplateToStudioDraft(
     borderStyle: template.defaultBorderStyle,
     ambientEffect: template.defaultAmbientEffect,
     musicTrackId: template.defaultMusicTrackId,
+    customMusic: null,
     media: [
       {
         id: `dreams-tpl-${template.id}`,
@@ -297,9 +299,12 @@ export function CardBuilderStudio({
     const files = Array.from(fileList);
     if (files.length === 0) return;
 
-    const remainingSlots = Math.max(0, 20 - draft.media.length);
+    const maxVisualSlides = draft.customMusic ? 19 : 20;
+    const remainingSlots = Math.max(0, maxVisualSlides - draft.media.length);
     if (remainingSlots === 0) {
-      toast.error("Maximum of 20 photos & videos per card reached.");
+      toast.error(
+        `Maximum of ${maxVisualSlides} photos & videos per card reached.`,
+      );
       return;
     }
 
@@ -377,6 +382,7 @@ export function CardBuilderStudio({
       subtitle: occMeta?.defaultSubtitle ?? prev.subtitle,
       musicTrackId:
         matchingTpl?.defaultMusicTrackId ?? defaultTrackForOccasion(nextOcc),
+      customMusic: prev.customMusic ?? null,
       activeDreamsTemplateId: null,
     }));
   };
@@ -452,6 +458,22 @@ export function CardBuilderStudio({
       return;
     }
 
+    const maxVisualSlides = draft.customMusic ? 19 : 20;
+    const mediaPayload = draft.media
+      .slice(0, maxVisualSlides)
+      .map((item, idx) => ({
+        mediaType: item.mediaType,
+        storageKey: item.storageKey,
+        url: item.url,
+        mimeType: item.mimeType,
+        caption: item.caption.trim() || null,
+        sortOrder: idx,
+      }));
+
+    if (draft.customMusic?.url) {
+      mediaPayload.push(encodeCustomMusicAttachment(draft.customMusic));
+    }
+
     createCardMutation.mutate({
       occasion: draft.occasion,
       cardFormat: draft.cardFormat,
@@ -469,14 +491,7 @@ export function CardBuilderStudio({
       musicTrackId: draft.musicTrackId,
       repCode: repCode ?? null,
       sourceCardSlug: sourceCardSlug ?? null,
-      media: draft.media.map((item, idx) => ({
-        mediaType: item.mediaType,
-        storageKey: item.storageKey,
-        url: item.url,
-        mimeType: item.mimeType,
-        caption: item.caption.trim() || null,
-        sortOrder: idx,
-      })),
+      media: mediaPayload,
     });
   };
 
@@ -493,6 +508,7 @@ export function CardBuilderStudio({
     borderStyle: draft.borderStyle,
     ambientEffect: draft.ambientEffect,
     musicTrackId: draft.musicTrackId,
+    customMusic: draft.customMusic ?? null,
     media: draft.media,
     repCode,
     repProfile,
@@ -1274,105 +1290,26 @@ export function CardBuilderStudio({
               </div>
 
               {/* Music Tracks */}
-              <div>
-                <div
-                  className={cn(
-                    "flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] mb-2",
-                    isLight ? "text-[#14532d]" : "text-[#86efac]",
-                  )}
-                >
-                  <Music className="h-3.5 w-3.5" />
-                  <span>Background Music</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {MUSIC_TRACKS.map((track) => {
-                    const selected = draft.musicTrackId === track.id;
-                    const isPlaying = playingTrackId === track.id;
-                    return (
-                      <div
-                        key={track.id}
-                        onClick={() =>
-                          setDraft((prev) => ({
-                            ...prev,
-                            musicTrackId: track.id as MusicTrackId,
-                          }))
-                        }
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            setDraft((prev) => ({
-                              ...prev,
-                              musicTrackId: track.id as MusicTrackId,
-                            }));
-                          }
-                        }}
-                        className={cn(
-                          "flex items-center justify-between gap-2 rounded-xl border px-3 py-2 transition-all",
-                          selected
-                            ? isLight
-                              ? "border-[#b91c1c] bg-[#fff5f5]"
-                              : "border-[#ef4444]/65 bg-[#dc2626]/20"
-                            : isLight
-                              ? "border-[#14532d]/18 bg-[#f9fbf9] hover:border-[#b91c1c]/45"
-                              : "border-white/12 bg-[#04120c]/75 hover:border-white/25",
-                        )}
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate text-xs font-bold">
-                              {track.title}
-                            </span>
-                            {selected && (
-                              <Check
-                                className={cn(
-                                  "h-3 w-3 shrink-0",
-                                  isLight ? "text-[#15803d]" : "text-[#4ade80]",
-                                )}
-                              />
-                            )}
-                          </div>
-                          <p className="truncate text-[10px] opacity-65">
-                            {track.occasionLabel}
-                          </p>
-                        </div>
-
-                        {track.url && (
-                          <button
-                            type="button"
-                            aria-label={
-                              isPlaying
-                                ? `Pause ${track.title}`
-                                : `Preview ${track.title}`
-                            }
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              onToggleTrackPreview(track.id, track.url);
-                            }}
-                            className={cn(
-                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border transition-colors",
-                              isPlaying
-                                ? isLight
-                                  ? "border-[#14532d] bg-[#14532d] text-white"
-                                  : "border-[#4ade80] bg-[#16a34a]/25 text-[#86efac]"
-                                : isLight
-                                  ? "border-[#b91c1c]/30 bg-white text-[#b91c1c] hover:bg-[#b91c1c] hover:text-white"
-                                  : "border-white/20 bg-white/5 text-[#ffdd76] hover:border-[#ffdd76]",
-                            )}
-                          >
-                            {isPlaying ? (
-                              <Pause className="h-3 w-3" />
-                            ) : (
-                              <Play className="h-3 w-3 ml-0.5" />
-                            )}
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <StudioMusicPicker
+                isLight={isLight}
+                selectedTrackId={draft.musicTrackId}
+                selectedCustomMusic={draft.customMusic ?? null}
+                playingTrackId={playingTrackId}
+                onSelectBuiltInTrack={(trackId) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    musicTrackId: trackId,
+                    customMusic: null,
+                  }))
+                }
+                onSelectCustomMusic={(song) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    customMusic: song,
+                  }))
+                }
+                onToggleTrackPreview={onToggleTrackPreview}
+              />
             </div>
 
             {/* Publish CTA */}

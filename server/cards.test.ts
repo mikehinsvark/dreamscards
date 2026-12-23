@@ -6,14 +6,20 @@ import {
   buildRepReplicatedPath,
   buildTemplateSharePath,
   buildViralBuilderPath,
+  decodeCustomMusicAttachment,
   DREAMS_SHARE_TEMPLATES,
+  encodeCustomMusicAttachment,
   FEATURED_DEMO_REP_CODE,
   getDreamsShareTemplateById,
+  isCustomMusicMediaItem,
+  MUSIC_SEARCH_MOOD_CHIPS,
   normalizeRepCode,
   normalizeRepHubGateCode,
   OCCASION_OPTIONS,
   OCCASION_WRITING_SUGGESTIONS,
+  POPULAR_CLASSIC_TRACKS,
   renderDreamsTemplateMessage,
+  splitCardMediaAndCustomMusic,
 } from "../shared/catalog";
 import { appRouter } from "./routers";
 import { closeDb } from "./db";
@@ -138,6 +144,41 @@ describe("Dreams AI Cards — Pure Rep & Viral Link Helpers", () => {
       expect(combined).not.toMatch(/\bWFG\b/);
       expect(combined).not.toMatch(/AA003\b/);
     }
+  });
+
+  it("encodes, decodes, and separates custom searched music attachments cleanly from visual slides", () => {
+    expect(POPULAR_CLASSIC_TRACKS.length).toBeGreaterThanOrEqual(8);
+    expect(MUSIC_SEARCH_MOOD_CHIPS.length).toBeGreaterThanOrEqual(8);
+
+    const sample = POPULAR_CLASSIC_TRACKS[0]!;
+    const encoded = encodeCustomMusicAttachment(sample);
+    expect(encoded.mediaType).toBe("video");
+    expect(encoded.mimeType).toBe("audio/mp4");
+    expect(encoded.storageKey.length).toBeLessThanOrEqual(512);
+    expect(encoded.caption.length).toBeLessThanOrEqual(240);
+    expect(isCustomMusicMediaItem(encoded)).toBe(true);
+
+    const decoded = decodeCustomMusicAttachment(encoded);
+    expect(decoded).not.toBeNull();
+    expect(decoded?.title).toBe(sample.title);
+    expect(decoded?.artist).toBe(sample.artist);
+    expect(decoded?.url).toBe(sample.url);
+    expect(decoded?.externalTrackId).toBe(sample.externalTrackId);
+    expect(decoded?.artworkUrl).toBe(sample.artworkUrl);
+
+    const { visualMedia, customMusic } = splitCardMediaAndCustomMusic([
+      {
+        storageKey: "public/cards/uploads/photo1.jpg",
+        mimeType: "image/jpeg",
+        url: "/manus-storage/public/cards/uploads/photo1.jpg",
+        caption: "Birthday cake",
+      },
+      encoded,
+    ]);
+    expect(visualMedia).toHaveLength(1);
+    expect(visualMedia[0]?.caption).toBe("Birthday cake");
+    expect(customMusic?.title).toBe(sample.title);
+    expect(customMusic?.artist).toBe(sample.artist);
   });
 });
 
@@ -324,6 +365,52 @@ describe("Dreams AI Cards — Full-Stack Database & Attribution Flow", () => {
     expect(created.card.repCode).toBeNull();
     expect(created.sharePath).toBe(`/c/${created.card.slug}`);
     expect(created.viralBuilderPath).toBe("/#builder");
+  });
+
+  it("persists and round-trips a card created with a custom searched song without polluting visual slides", async () => {
+    const sinatra = POPULAR_CLASSIC_TRACKS.find((t) => t.artist === "Frank Sinatra")!;
+    const encodedSong = encodeCustomMusicAttachment(sinatra);
+
+    const created = await caller.cards.create({
+      occasion: "birthday",
+      cardFormat: "cinematic-slideshow",
+      title: "Happy 80th Birthday!",
+      subtitle: "Celebrating a lifetime of joy",
+      recipientName: "Greg",
+      senderName: "Friends & Family",
+      message: "Here is to an unforgettable 80th birthday celebration!",
+      themeId: "emerald-hearth",
+      fontStyle: "editorial-serif",
+      borderStyle: "gold-foil",
+      ambientEffect: "confetti",
+      musicTrackId: "golden-candles",
+      repCode: null,
+      media: [
+        {
+          mediaType: "image",
+          storageKey: "public/cards/uploads/party.webp",
+          url: "/manus-storage/public/cards/uploads/party.webp",
+          mimeType: "image/webp",
+          caption: "Cheers!",
+          sortOrder: 0,
+        },
+        encodedSong,
+      ],
+    });
+
+    const loaded = await caller.cards.getBySlug({
+      slug: created.card.slug,
+      trackView: false,
+    });
+
+    const { visualMedia, customMusic } = splitCardMediaAndCustomMusic(loaded.media);
+    expect(visualMedia).toHaveLength(1);
+    expect(visualMedia[0]?.caption).toBe("Cheers!");
+    expect(customMusic).not.toBeNull();
+    expect(customMusic?.title).toBe("My Way");
+    expect(customMusic?.artist).toBe("Frank Sinatra");
+    expect(customMusic?.url).toBe(sinatra.url);
+    expect(customMusic?.externalTrackId).toBe(sinatra.externalTrackId);
   });
 
   it("rejects unknown card slugs with NOT_FOUND and invalid rep contact URLs with BAD_REQUEST", async () => {

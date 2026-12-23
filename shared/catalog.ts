@@ -896,3 +896,4 @@ export function getFormatLabel(format: string): string {
 }
 
 export * from "./dreamsTemplates";
+export * from "./customMusic";
